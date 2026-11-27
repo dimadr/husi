@@ -1,15 +1,25 @@
 package fr.husi.ui.dashboard
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
-import fr.husi.core.chainLabel
-import fr.husi.core.formatConnectionTime
-import fr.husi.core.inboundLabel
-import fr.husi.core.matchedRuleOrFinal
-import fr.husi.core.outboundLabel
-import fr.husi.core.processNames
-import fr.husi.core.processUid
-import fr.husi.ktx.emptyAsNull
-import fr.husi.proto.daemon.Connection
+
+@Immutable
+data class SmartConnectionInfo(
+    val blockState: String = "",
+    val target: String = "",
+    val wildcardTarget: String = "",
+    val exitGeoIP: String = "",
+    val exitIPASN: String = "",
+) {
+    val canBlock: Boolean
+        get() = blockState == SMART_BLOCK_NORMAL
+
+    companion object {
+        const val SMART_BLOCK_NORMAL = "normal"
+        const val SMART_BLOCK_DEGRADED = "degraded"
+        const val SMART_BLOCK_BLOCKED = "blocked"
+    }
+}
 
 @Stable
 data class ConnectionDetailState(
@@ -32,29 +42,8 @@ data class ConnectionDetailState(
     val protocol: String? = null,
     val processes: List<String>? = null,
     val uid: Int = -1,
+    val smart: SmartConnectionInfo? = null,
 ) {
     val isClosed: Boolean
         get() = closedAt.isNotEmpty()
-}
-
-fun Connection.toDetailState(): ConnectionDetailState {
-    return ConnectionDetailState(
-        uuid = id,
-        inbound = inboundLabel(),
-        ipVersion = ipVersion.takeIf { it > 0 }?.toShort(),
-        network = network,
-        uploadTotal = uplinkTotal,
-        downloadTotal = downlinkTotal,
-        startedAt = formatConnectionTime(createdAt),
-        closedAt = formatConnectionTime(closedAt),
-        src = source,
-        dst = destination,
-        host = domain,
-        matchedRule = matchedRuleOrFinal(),
-        outbound = outboundLabel(),
-        chain = chainLabel(),
-        protocol = protocol.emptyAsNull(),
-        processes = processNames(),
-        uid = processUid(),
-    )
 }

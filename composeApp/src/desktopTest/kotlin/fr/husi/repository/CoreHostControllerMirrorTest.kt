@@ -3,12 +3,13 @@ package fr.husi.repository
 import fr.husi.bg.BackendState
 import fr.husi.bg.ServiceState
 import fr.husi.database.DataStore
+import fr.husi.database.preference.reset
 import fr.husi.proto.daemon.ServiceStatus
-import fr.husi.proto.daemon.serviceStatus
-import fr.husi.proto.v1.clientMetadata
-import fr.husi.proto.v1.getClientMetadataResponse
+import fr.husi.proto.v1.ClientMetadata
+import fr.husi.proto.v1.GetClientMetadataResponse
 import fr.husi.test.FakeCoreClient
 import fr.husi.test.HusiKoinTest
+import io.github.vinceglb.filekit.PlatformFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -51,11 +52,12 @@ class CoreHostControllerMirrorTest : HusiKoinTest() {
         tempDir = createTempDirectory("husi-core-host-mirror").toFile()
         fakeClient = FakeCoreClient()
         controller = CoreHostController(
-            repository = FakeDesktopRepository(tempDir),
+            repository = FakeDesktopRepository(PlatformFile(tempDir)),
             resolveCoreClient = { fakeClient },
             // No core binary: a session restart is attempted but never spawns.
             resolveCoreBinary = { null },
             dispatcher = dispatcher,
+            ioDispatcher = dispatcher,
         )
     }
 
@@ -82,22 +84,19 @@ class CoreHostControllerMirrorTest : HusiKoinTest() {
 
     private suspend fun report(type: ServiceStatus.Type, errorMessage: String = "") {
         fakeClient.serviceStatusFlow.emit(
-            serviceStatus {
-                status = type
-                this.errorMessage = errorMessage
-            },
+            ServiceStatus(
+                status = type,
+                errorMessage = errorMessage,
+            ),
         )
     }
 
     @Test
     fun `attaching to a host that is already running adopts its service`() =
         runTest(dispatcher.scheduler) {
-            fakeClient.nextClientMetadata = getClientMetadataResponse {
-                clientMetadata = clientMetadata {
-                    profileId = 7L
-                    profileName = "office"
-                }
-            }
+            fakeClient.nextClientMetadata = GetClientMetadataResponse(
+                client_metadata = ClientMetadata(profile_id = 7L, profile_name = "office"),
+            )
             controller.attachHostForTest(daemon = true)
 
             report(ServiceStatus.Type.STARTED)

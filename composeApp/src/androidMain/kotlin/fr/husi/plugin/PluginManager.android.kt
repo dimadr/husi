@@ -1,9 +1,14 @@
 package fr.husi.plugin
 
 import android.content.pm.ProviderInfo
+import fr.husi.database.DataStore
+import fr.husi.database.preference.getBlocking
 import fr.husi.ktx.Logs
+import fr.husi.ktx.canExecute
 import fr.husi.repository.resolveAndroidRepository
-import java.io.File
+import io.github.vinceglb.filekit.PlatformFile
+import io.github.vinceglb.filekit.absolutePath
+import io.github.vinceglb.filekit.resolve
 
 actual object PluginManager {
 
@@ -21,6 +26,16 @@ actual object PluginManager {
         }
 
         throw throwable ?: PluginNotFoundException(pluginId)
+    }
+
+    @Throws(Throwable::class)
+    actual fun resolveCustomPluginExecutable(pluginId: String, executablePath: String): String {
+        val normalizedId = pluginId.trim()
+        require(normalizedId.isNotEmpty()) { "Custom plugin ID is blank" }
+        if (normalizedId !in DataStore.approvedCustomPluginIds.getBlocking()) {
+            throw CustomPluginNotApprovedException(normalizedId)
+        }
+        return init(normalizedId)!!.path
     }
 
     private fun initNative(pluginId: String): PluginInitResult? {
@@ -56,9 +71,9 @@ actual object PluginManager {
 
     private fun initNativeInternal(pluginId: String): String? {
         fun soIfExist(soName: String): String? {
-            val f = File(resolveAndroidRepository().context.applicationInfo.nativeLibraryDir, soName)
+            val f = PlatformFile(resolveAndroidRepository().context.applicationInfo.nativeLibraryDir).resolve(soName)
             if (f.canExecute()) {
-                return f.absolutePath
+                return f.absolutePath()
             }
             return null
         }
@@ -76,9 +91,9 @@ actual object PluginManager {
     private fun initNativeFaster(provider: ProviderInfo): String? {
         return provider.loadString(Plugins.METADATA_KEY_EXECUTABLE_PATH)
             ?.let { relativePath ->
-                File(provider.applicationInfo.nativeLibraryDir).resolve(relativePath).apply {
+                PlatformFile(provider.applicationInfo.nativeLibraryDir).resolve(relativePath).apply {
                     check(canExecute())
-                }.absolutePath
+                }.absolutePath()
             }
     }
 }

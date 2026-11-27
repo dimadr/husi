@@ -12,6 +12,12 @@ const val CORE_SOCKET_NAME = "api.sock"
  */
 const val PLUGIN_CA_FILE = "plugin-ca.pem"
 
+/**
+ * Sideloaded custom root CA PEM under the external assets dir on Android
+ * (mirrors libcore.customCaFile).
+ */
+const val CUSTOM_CA_FILE = "ca.pem"
+
 const val LOG_FILE_NAME = "stderr.log"
 
 const val CONNECTION_TEST_URL = "http://cp.cloudflare.com/"
@@ -99,6 +105,7 @@ object Key {
 
     const val MIXED_PORT = "mixedPort"
     const val ALLOW_ACCESS = "allowAccess"
+    const val LOCAL_NETWORK_PERMISSION_DENIAL_SHOWN = "localNetworkPermissionDenialShown"
     const val SHOW_GROUP_IN_NOTIFICATION = "showGroupInNotification"
     const val SPEED_INTERVAL = "speedInterval"
     const val SHOW_DIRECT_SPEED = "showDirectSpeed"
@@ -124,6 +131,7 @@ object Key {
     const val TUN_INTERFACE_NAME = "tunInterfaceName"
     const val TUN_STRICT_ROUTE = "tunStrictRoute"
     const val TUN_AUTO_REDIRECT = "tunAutoRedirect"
+    const val NETWORK_MANAGER_TUN = "networkManagerTun"
     const val ALLOW_APPS_BYPASS_VPN = "allowAppsBypassVpn"
     const val ALWAYS_SHOW_ADDRESS = "alwaysShowAddress"
     const val BLURRED_ADDRESS = "blurredAddress"
@@ -142,12 +150,14 @@ object Key {
     const val PROVIDER_JUICITY = "providerJuicity"
     const val PROVIDER_NAIVE = "providerNaive"
     const val CUSTOM_PLUGIN_PREFIX = "customPluginPrefix"
+    const val APPROVED_CUSTOM_PLUGIN_IDS = "approvedCustomPluginIds"
 
     const val ACQUIRE_WAKE_LOCK = "acquireWakeLock"
 
     const val PROFILE_TRAFFIC_STATISTICS = "profileTrafficStatistics"
 
     const val CERT_PROVIDER = "certProvider"
+    const val HTTP_ENGINE_ALLOW_SYSTEM_CERT = "httpEngineAllowSystemCert"
     const val DISABLE_PROCESS_TEXT = "disableProcessText"
     const val HIDE_LAUNCHER_ICON = "hideLauncherIcon"
     const val ENABLE_TASKER = "enableTasker"
@@ -183,8 +193,6 @@ object Key {
     const val PROFILE_CURRENT = "profileCurrent"
 
     const val RULES_FIRST_CREATE = "rulesFirstCreate"
-
-    const val DESKTOP_NAV_RAIL_WIDTH = "desktopNavRailWidth"
 
     const val ACTIVE_REMOTE_SERVER_ID = "activeRemoteServerId"
 

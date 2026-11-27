@@ -1,72 +1,51 @@
-import com.google.protobuf.gradle.id
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
-    `java-library`
-    id("org.jetbrains.kotlin.jvm")
-    alias(libs.plugins.protobuf)
+    id("org.jetbrains.kotlin.multiplatform")
+    id("com.android.kotlin.multiplatform.library")
+    alias(libs.plugins.wire)
 }
 
-java {
-    sourceCompatibility = JavaVersion.VERSION_21
-    targetCompatibility = JavaVersion.VERSION_21
-}
-
-kotlin {
-    compilerOptions {
-        jvmTarget.set(JvmTarget.JVM_21)
-    }
-}
-
-// Build outputs must stay out of the proto tree: the whole project directory is
-// the protoc include path, so anything generated under it would turn every task
-// writing there into an undeclared input of generateProto.
 layout.buildDirectory.set(file("../build/proto"))
 
-sourceSets {
-    main {
-        // This directory is also the buf module root, so that Gradle and
-        // `make proto` compile the very same tree with the same import paths.
-        proto {
-            setSrcDirs(listOf(projectDir))
+kotlin {
+    android {
+        namespace = "fr.husi.proto"
+        compileSdk = 37
+        minSdk = 21
+        compilerOptions {
+            jvmTarget.set(JvmTarget.JVM_21)
         }
+    }
+    jvm("desktop") {
+        compilerOptions {
+            jvmTarget.set(JvmTarget.JVM_21)
+        }
+    }
+    @OptIn(ExperimentalWasmDsl::class)
+    wasmJs {
+        browser()
+    }
+    sourceSets.commonMain.dependencies {
+        api(libs.wire.runtime)
+        api(libs.wire.grpc.client)
     }
 }
 
-dependencies {
-    // api, because every generated class exposes the protobuf runtime types,
-    // and the generated kurpc clients the kurpc ones.
-    api(libs.protobuf.kotlin.lite)
-    api(libs.kurpc)
-}
-
-protobuf {
-    protoc {
-        artifact = libs.protobuf.protoc.get().toString()
+wire {
+    sourcePath {
+        srcDir(projectDir)
+        include("daemon/*.proto", "husi/v1/*.proto", "mieru/*.proto", "grpc/health/v1/health.proto")
     }
-    plugins {
-        id("kurpc") {
-            artifact = "${libs.protoc.gen.kurpc.get()}:all@jar"
-        }
+    kotlin {
+        // These API enums must expose new values instead of defaulting to IDLE, NEW or PANIC.
+        includes = listOf("daemon.ServiceStatus", "daemon.ConnectionEventType", "daemon.LogLevel")
+        enumMode = "sealed_class"
+        rpcRole = "none"
     }
-    generateProtoTasks {
-        all().forEach { task ->
-            task.builtins {
-                named("java") {
-                    option("lite")
-                }
-                create("kotlin") {
-                    option("lite")
-                }
-            }
-            task.plugins {
-                id("kurpc")
-            }
-        }
+    kotlin {
+        rpcRole = "client"
+        explicitStreamingCalls = true
     }
-}
-
-tasks.jar {
-    // Consumers need the generated classes, not the schema they came from.
-    exclude("**/*.proto")
 }

@@ -1,9 +1,12 @@
 pluginManagement {
+    // In a composite build, AGP allows Kotlin's npm resolver to run during task graph creation.
+    includeBuild("build-logic")
+
     repositories {
         google()
         mavenCentral()
         gradlePluginPortal()
-        maven("https://maven.pkg.jetbrains.space/public/p/compose/dev")
+        maven("https://packages.jetbrains.team/maven/p/cmp/dev")
     }
     plugins {
         id("org.jetbrains.kotlin.plugin.compose") version "2.4.21"
@@ -15,20 +18,28 @@ plugins {
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 
+dependencyResolutionManagement {
+    repositories {
+        mavenLocal()
+        google()
+        mavenCentral()
+        maven("https://packages.jetbrains.team/maven/p/cmp/dev")
+        gradlePluginPortal()
+    }
+}
+
 include(":plugin:api")
 
+val pluginApks = listOf("hysteria2", "juicity", "mieru", "shadowquic")
 val buildPlugin = providers.environmentVariable("BUILD_PLUGIN").orNull
 when {
     buildPlugin.isNullOrBlank() -> {
-        include(":plugin:hysteria2")
-        include(":plugin:juicity")
-        include(":plugin:naive")
-        include(":plugin:mieru")
-        include(":plugin:shadowquic")
+        pluginApks.forEach { include(":plugin:$it") }
     }
     buildPlugin == "none" -> {
     }
     else -> {
+        require(buildPlugin in pluginApks) { "Unknown plugin APK: $buildPlugin" }
         include(":plugin:$buildPlugin")
     }
 }

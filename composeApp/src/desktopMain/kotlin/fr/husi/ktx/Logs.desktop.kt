@@ -1,7 +1,7 @@
 package fr.husi.ktx
 
 import fr.husi.proto.daemon.LogLevel
-import java.io.File
+import io.github.vinceglb.filekit.PlatformFile
 
 /**
  * Prints every message to stderr. Once [openFile] has run, messages at or above the configured
@@ -13,9 +13,12 @@ actual object Logs {
     private var file: LogFile? = null
 
     /** Starts [logFile] afresh and writes messages at or above [level] to it from now on. */
-    fun openFile(logFile: File, level: Int) {
+    fun openFile(logFile: PlatformFile, level: Int) {
         file?.close()
-        file = LogFile(logFile, LogLevel.forNumber(level) ?: LogLevel.WARN, truncate = true)
+        val threshold = LogLevel.fromValue(level)
+            .takeUnless { it is LogLevel.Unrecognized }
+            ?: LogLevel.WARN
+        file = LogFile(logFile, threshold, truncate = true)
     }
 
     actual fun clearFile() {
@@ -28,7 +31,7 @@ actual object Logs {
     }
 
     private fun log(level: LogLevel, tag: String, message: String) {
-        System.err.print("${level.name} [$tag] $message\n")
+        System.err.print("$level [$tag] $message\n")
         file?.write(level, tag, message)
     }
 

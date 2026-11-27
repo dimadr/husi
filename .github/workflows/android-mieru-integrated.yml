@@ -64,7 +64,7 @@ jobs:
         id: cache-assets
         uses: actions/cache@v6
         with:
-          path: composeApp/src/commonMain/composeResources/files/sing-box
+          path: composeApp/src/jvmMain/composeResources/files/sing-box
           key: >-
             assets-v2-${{ env.GEOIP_VERSION }}-${{ env.GEOSITE_VERSION }}-${{ hashFiles('buildScript/lib/assets.sh', 'libcore/cmd/internal/ruleset_generate/**', 'libcore/go.mod', 'libcore/go.sum') }}
       - name: Prepare assets

@@ -16,12 +16,12 @@ import fr.husi.DesktopAutoStart
 import fr.husi.compose.IconMaskColors
 import fr.husi.compose.IconMaskShapes
 import fr.husi.compose.MaskedIcon
-import fr.husi.compose.collectAsStateWithLifecycle
 import fr.husi.compose.Preference
 import fr.husi.compose.SwitchPreference
 import fr.husi.compose.TextButton
 import fr.husi.compose.TextFieldPreference
 import fr.husi.compose.ValidatedTextField
+import fr.husi.compose.collectAsStateWithLifecycle
 import fr.husi.compose.material3.Icon
 import fr.husi.compose.material3.Text
 import fr.husi.compose.validateTunInterfaceName
@@ -29,6 +29,8 @@ import fr.husi.core.CoreClient
 import fr.husi.database.DataStore
 import fr.husi.ktx.Logs
 import fr.husi.ktx.readableMessage
+import fr.husi.ktx.runOnIoDispatcher
+import fr.husi.platform.DesktopPackageEnvironment
 import fr.husi.platform.PlatformInfo
 import fr.husi.repository.DaemonInstallResult
 import fr.husi.repository.DaemonOwner
@@ -59,6 +61,8 @@ import fr.husi.resources.forced_search_process_summary
 import fr.husi.resources.install_daemon
 import fr.husi.resources.install_daemon_summary
 import fr.husi.resources.manage_search
+import fr.husi.resources.network_manager_tun
+import fr.husi.resources.network_manager_tun_summary
 import fr.husi.resources.phonelink_ring
 import fr.husi.resources.remember_window_size
 import fr.husi.resources.remember_window_size_summary
@@ -86,14 +90,28 @@ import org.koin.compose.koinInject
 internal actual fun AutoConnectPreference(showMessage: (String) -> Unit) {
     val value by DataStore.persistAcrossReboot.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    var updating by remember { mutableStateOf(false) }
     SwitchPreference(
         value = value,
+        enabled = !updating,
         onValueChange = { enabled ->
-            val failure = DesktopAutoStart.setEnabled(enabled).failureString()
-            if (failure == null) {
-                DataStore.persistAcrossReboot.setBlocking(enabled)
-            } else {
-                scope.launch { showMessage(getString(failure)) }
+            if (updating) return@SwitchPreference
+            updating = true
+            scope.launch {
+                try {
+                    val failure = withContext(Dispatchers.IO) {
+                        val result = DesktopAutoStart.setEnabled(enabled).failureString()
+                        if (result == null) {
+                            DataStore.persistAcrossReboot.set(enabled)
+                        }
+                        result
+                    }
+                    if (failure != null) {
+                        showMessage(getString(failure))
+                    }
+                } finally {
+                    updating = false
+                }
             }
         },
         title = { Text(stringResource(Res.string.auto_connect_desktop)) },
@@ -145,7 +163,7 @@ private fun DaemonOptionsGroup(showMessage: (String) -> Unit) {
         }
         startAtBootLoaded = false
         runCatching {
-            coreClient.getDaemonInfo().startAtBoot
+            coreClient.getDaemonInfo().start_at_boot
         }.onSuccess { enabled ->
             startAtBoot = enabled
             startAtBootLoaded = true
@@ -156,87 +174,91 @@ private fun DaemonOptionsGroup(showMessage: (String) -> Unit) {
     }
 
     val needsUpdate = hostState.apiVersionMismatch
-    Preference(
-        title = {
-            Text(
-                stringResource(
+    if (DesktopPackageEnvironment.current.canInstallSystemDaemon) {
+        Preference(
+            title = {
+                Text(
+                    stringResource(
+                        if (needsUpdate) {
+                            Res.string.update_daemon
+                        } else {
+                            Res.string.install_daemon
+                        },
+                    ),
+                )
+            },
+            icon = {
+                MaskedIcon(
                     if (needsUpdate) {
-                        Res.string.update_daemon
+                        Res.drawable.update
                     } else {
-                        Res.string.install_daemon
+                        Res.drawable.security
                     },
-                ),
-            )
-        },
-        icon = {
-            MaskedIcon(
-                if (needsUpdate) {
-                    Res.drawable.update
-                } else {
-                    Res.drawable.security
-                },
-                color = if (needsUpdate) {
-                    IconMaskColors.IconCoral
-                } else {
-                    IconMaskColors.IconCyan
-                },
-            )
-        },
-        summary = {
-            Text(
-                stringResource(
-                    when {
-                        needsUpdate -> Res.string.update_daemon_summary
-                        hostState.isDaemon -> Res.string.daemon_installed_summary
-                        else -> Res.string.install_daemon_summary
+                    color = if (needsUpdate) {
+                        IconMaskColors.IconCoral
+                    } else {
+                        IconMaskColors.IconCyan
                     },
-                ),
-            )
-        },
-        enabled = !installing && !takingOver,
-        onClick = {
-            if (installing) return@Preference
-            installing = true
-            scope.launch {
-                try {
-                    val result = withContext(Dispatchers.IO) { installDaemon() }
-                    when (result) {
-                        DaemonInstallResult.Success -> {
-                            runCatching {
-                                repository.reattachDaemon()
-                            }.onFailure {
-                                Logs.w("reattach after daemon install failed", it)
-                                showMessage(it.readableMessage)
-                                return@launch
+                )
+            },
+            summary = {
+                Text(
+                    stringResource(
+                        when {
+                            needsUpdate -> Res.string.update_daemon_summary
+                            hostState.isDaemon -> Res.string.daemon_installed_summary
+                            else -> Res.string.install_daemon_summary
+                        },
+                    ),
+                )
+            },
+            enabled = !installing && !takingOver,
+            onClick = {
+                if (installing) return@Preference
+                installing = true
+                scope.launch {
+                    try {
+                        val result = withContext(Dispatchers.IO) { installDaemon() }
+                        when (result) {
+                            DaemonInstallResult.Success -> {
+                                runCatching {
+                                    withContext(Dispatchers.IO) {
+                                        repository.reattachDaemon()
+                                    }
+                                }.onFailure {
+                                    Logs.w("reattach after daemon install failed", it)
+                                    showMessage(it.readableMessage)
+                                    return@launch
+                                }
+                                showMessage(getString(Res.string.daemon_install_success))
                             }
-                            showMessage(getString(Res.string.daemon_install_success))
-                        }
 
-                        DaemonInstallResult.Cancelled -> {
-                            showMessage(getString(Res.string.daemon_install_cancelled))
-                        }
+                            DaemonInstallResult.Cancelled -> {
+                                showMessage(getString(Res.string.daemon_install_cancelled))
+                            }
 
-                        is DaemonInstallResult.ElevationUnavailable -> {
-                            showMessage(
-                                getString(
-                                    Res.string.daemon_install_no_elevation,
-                                    result.program,
-                                ),
-                            )
-                        }
+                            is DaemonInstallResult.ElevationUnavailable -> {
+                                showMessage(
+                                    getString(
+                                        Res.string.daemon_install_no_elevation,
+                                        result.program,
+                                    ),
+                                )
+                            }
 
-                        is DaemonInstallResult.Failed -> {
-                            showMessage(
-                                getString(Res.string.daemon_install_failed, result.message),
-                            )
+                            is DaemonInstallResult.Failed -> {
+                                showMessage(
+                                    getString(Res.string.daemon_install_failed, result.message),
+                                )
+                            }
                         }
+                    } finally {
+                        installing = false
                     }
-                } finally {
-                    installing = false
                 }
-            }
-        },
-    )
+            },
+        )
+    }
 
     if (foreignOwner != null) {
         Preference(
@@ -281,7 +303,9 @@ private fun DaemonOptionsGroup(showMessage: (String) -> Unit) {
                                 return@launch
                             }
                             runCatching {
-                                repository.reattachDaemon()
+                                withContext(Dispatchers.IO) {
+                                    repository.reattachDaemon()
+                                }
                             }.onFailure {
                                 Logs.w("reattach after takeover failed", it)
                                 showMessage(it.readableMessage)
@@ -358,7 +382,7 @@ internal actual fun PlatformGeneralOptions(needReload: () -> Unit) {
     val rememberWindowSizeValue by DataStore.rememberWindowSize.collectAsStateWithLifecycle()
     SwitchPreference(
         value = rememberWindowSizeValue,
-        onValueChange = { DataStore.rememberWindowSize.setBlocking(it) },
+        onValueChange = { runOnIoDispatcher { DataStore.rememberWindowSize.set(it) } },
         title = { Text(stringResource(Res.string.remember_window_size)) },
         icon = {
             MaskedIcon(
@@ -372,12 +396,32 @@ internal actual fun PlatformGeneralOptions(needReload: () -> Unit) {
 
 @Composable
 internal actual fun PlatformRouteOptions(needReload: () -> Unit, isVpnMode: Boolean) {
+    val networkManagerValue by DataStore.networkManagerTun.collectAsStateWithLifecycle()
+    val networkManager = PlatformInfo.isLinux && networkManagerValue
+    if (PlatformInfo.isLinux) {
+        SwitchPreference(
+            value = networkManagerValue,
+            onValueChange = {
+                runOnIoDispatcher {
+                    DataStore.networkManagerTun.set(it)
+                    needReload()
+                }
+            },
+            title = { Text(stringResource(Res.string.network_manager_tun)) },
+            summary = { Text(stringResource(Res.string.network_manager_tun_summary)) },
+            icon = { MaskedIcon(Res.drawable.arrow_and_edge, color = IconMaskColors.IconCyan) },
+            enabled = isVpnMode,
+        )
+    }
+
     val tunInterfaceNameValue by DataStore.tunInterfaceName.collectAsStateWithLifecycle()
     TextFieldPreference(
         value = tunInterfaceNameValue,
         onValueChange = {
-            DataStore.tunInterfaceName.setBlocking(it)
-            needReload()
+            runOnIoDispatcher {
+                DataStore.tunInterfaceName.set(it)
+                needReload()
+            }
         },
         title = { Text(stringResource(Res.string.tun_interface_name)) },
         textToValue = { it },
@@ -407,8 +451,10 @@ internal actual fun PlatformRouteOptions(needReload: () -> Unit, isVpnMode: Bool
     SwitchPreference(
         value = strictRouteValue,
         onValueChange = {
-            DataStore.tunStrictRoute.setBlocking(it)
-            needReload()
+            runOnIoDispatcher {
+                DataStore.tunStrictRoute.set(it)
+                needReload()
+            }
         },
         title = { Text(stringResource(Res.string.tun_strict_route)) },
         icon = {
@@ -417,15 +463,17 @@ internal actual fun PlatformRouteOptions(needReload: () -> Unit, isVpnMode: Bool
                 color = IconMaskColors.IconCyan,
             )
         },
-        enabled = isVpnMode,
+        enabled = isVpnMode && !networkManager,
     )
     if (PlatformInfo.isLinux) {
         val autoRedirectValue by DataStore.tunAutoRedirect.collectAsStateWithLifecycle()
         SwitchPreference(
             value = autoRedirectValue,
             onValueChange = {
-                DataStore.tunAutoRedirect.setBlocking(it)
-                needReload()
+                runOnIoDispatcher {
+                    DataStore.tunAutoRedirect.set(it)
+                    needReload()
+                }
             },
             title = { Text(stringResource(Res.string.tun_auto_redirect)) },
             icon = {
@@ -434,7 +482,7 @@ internal actual fun PlatformRouteOptions(needReload: () -> Unit, isVpnMode: Bool
                     color = IconMaskColors.IconLightGreen,
                 )
             },
-            enabled = isVpnMode,
+            enabled = isVpnMode && !networkManager,
         )
     }
 
@@ -442,8 +490,10 @@ internal actual fun PlatformRouteOptions(needReload: () -> Unit, isVpnMode: Bool
     SwitchPreference(
         value = forcedSearchProcessValue,
         onValueChange = {
-            DataStore.forcedSearchProcess.setBlocking(it)
-            needReload()
+            runOnIoDispatcher {
+                DataStore.forcedSearchProcess.set(it)
+                needReload()
+            }
         },
         title = { Text(stringResource(Res.string.forced_search_process)) },
         icon = {
@@ -486,10 +536,14 @@ internal actual fun rememberAppLanguageController(defaultTag: String): AppLangua
         override var value: String
             get() = state.ifBlank { defaultTag }
             set(value) {
-                DataStore.appLanguage.setBlocking(value)
+                runOnIoDispatcher { DataStore.appLanguage.set(value) }
             }
         override val flow = DataStore.appLanguage.flow()
     }
+}
+
+@Composable
+internal actual fun HttpEngineSystemCertPreference() {
 }
 
 @Composable

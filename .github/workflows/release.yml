@@ -46,7 +46,7 @@ jobs:
         id: cache-assets
         uses: actions/cache@v6
         with:
-          path: composeApp/src/commonMain/composeResources/files/sing-box
+          path: composeApp/src/jvmMain/composeResources/files/sing-box
           key: >-
             assets-v2-${{ env.GEOIP_VERSION }}-${{ env.GEOSITE_VERSION }}-${{ hashFiles('buildScript/lib/assets.sh', 'libcore/cmd/internal/ruleset_generate/**', 'libcore/go.mod', 'libcore/go.sum') }}
       - name: Prepare assets
@@ -91,16 +91,16 @@ jobs:
             runner: ubuntu-latest
             target: linux/amd64
             package: linux
-            formats: "deb,rpm,pacman,tarball,appimage"
+            formats: "deb,rpm,pacman,tarball,appimage,flatpak"
             appimage_runtime: x86_64
-            apt_packages: zstd
+            apt_packages: flatpak zstd
           - id: linux-arm64
             runner: ubuntu-latest
             target: linux/arm64
             package: linux
-            formats: "deb,rpm,pacman,tarball,appimage"
+            formats: "deb,rpm,pacman,tarball,appimage,flatpak"
             appimage_runtime: aarch64
-            apt_packages: zstd binutils-aarch64-linux-gnu
+            apt_packages: flatpak zstd binutils-aarch64-linux-gnu
           # windows/arm64 is temporarily out: androidx sqlite-bundled ships no windows_arm64
           # libsqliteJni, so the app cannot open its database there.
           # See https://issuetracker.google.com/issues/426464784
@@ -108,7 +108,7 @@ jobs:
             runner: ubuntu-latest
             target: windows/amd64
             package: windows
-            apt_packages: nsis osslsigncode
+            apt_packages: osslsigncode
           - id: darwin-arm64
             runner: macos-26
             target: darwin/arm64
@@ -139,15 +139,22 @@ jobs:
         # linux-arm64: binutils-aarch64-linux-gnu so jlink can strip the
         # AppImage runtime's native libraries with that architecture's objcopy.
         run: sudo apt-get update && sudo apt-get install -y ${{ matrix.apt_packages }}
-      - name: Cache nfpm
+      - name: Install Flatpak runtimes
         if: ${{ matrix.package == 'linux' }}
+        run: |
+          source release/linux/flatpak/config.sh
+          flatpak remote-add --user --if-not-exists flathub "$FLATPAK_RUNTIME_REPO"
+          flatpak install --user --noninteractive --arch="${{ matrix.appimage_runtime }}" flathub \
+            "$FLATPAK_RUNTIME//$FLATPAK_RUNTIME_VERSION" "$FLATPAK_SDK//$FLATPAK_RUNTIME_VERSION"
+      - name: Cache nfpm
+        if: ${{ matrix.package == 'linux' || matrix.package == 'windows' }}
         id: cache-nfpm
         uses: actions/cache@v6
         with:
           path: ~/go/bin/nfpm
           key: nfpm-${{ runner.os }}-${{ runner.arch }}-${{ env.NFPM_VERSION }}
       - name: Install nfpm
-        if: ${{ matrix.package == 'linux' && steps.cache-nfpm.outputs.cache-hit != 'true' }}
+        if: ${{ (matrix.package == 'linux' || matrix.package == 'windows') && steps.cache-nfpm.outputs.cache-hit != 'true' }}
         run: go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v${NFPM_VERSION}
       - name: Install AppImage tooling
         if: ${{ matrix.package == 'linux' }}
@@ -178,7 +185,7 @@ jobs:
         id: cache-assets
         uses: actions/cache@v6
         with:
-          path: composeApp/src/commonMain/composeResources/files/sing-box
+          path: composeApp/src/jvmMain/composeResources/files/sing-box
           key: >-
             assets-v2-${{ env.GEOIP_VERSION }}-${{ env.GEOSITE_VERSION }}-${{ hashFiles('buildScript/lib/assets.sh', 'libcore/cmd/internal/ruleset_generate/**', 'libcore/go.mod', 'libcore/go.sum') }}
       - name: Prepare assets
@@ -232,8 +239,40 @@ jobs:
           if-no-files-found: error
           compression-level: 9
 
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          submodules: recursive
+      - uses: ./.github/actions/load-build-versions
+      - uses: ./.github/actions/setup-jbr
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            composeApp/browser/package-lock.json
+            kotlin-js-store/wasm/package-lock.json
+      - uses: ./.github/actions/gradle-cache
+        with:
+          read-only: 'true'
+          build-cache-name: release-web
+      - name: Collect dashboard licenses
+        run: make aboutlibraries_web
+      - name: Build dashboard ZIP
+        env:
+          BUILD_PLUGIN: none
+        run: ./gradlew :composeApp:webZip --build-cache
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dashboard
+          path: composeApp/build/distributions/dashboard.zip
+          if-no-files-found: error
+
   publish:
-    needs: [android, desktop]
+    needs: [android, desktop, web]
     if: ${{ !inputs.no-publish }}
     runs-on: ubuntu-latest
     steps:
@@ -246,6 +285,11 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           pattern: desktop-*
+          path: release-artifacts
+      - name: Download dashboard artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: dashboard
           path: release-artifacts
       - name: Download R8 mappings
         uses: actions/download-artifact@v8

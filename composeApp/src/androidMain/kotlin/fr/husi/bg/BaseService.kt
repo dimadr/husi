@@ -10,6 +10,7 @@ import android.os.Binder
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.getSystemService
 import fr.husi.Action
 import fr.husi.bg.proto.ProxyInstance
@@ -32,7 +33,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.net.UnknownHostException
@@ -47,7 +47,7 @@ class BaseService {
 
         suspend fun start(onFatal: suspend (Throwable) -> Unit)
 
-        fun stop()
+        suspend fun stop()
 
         fun resetNetwork()
     }
@@ -74,8 +74,8 @@ class BaseService {
             proxy.launch()
         }
 
-        override fun stop() {
-            proxy?.close()
+        override suspend fun stop() {
+            proxy?.shutdown()
             proxy = null
         }
 
@@ -168,38 +168,54 @@ class BaseService {
         fun createBackendEngine(): BackendEngine = AndroidBackendEngine(this)
         fun createNotifier(profileName: String): ServiceNotifier = NoopServiceNotifier
 
+        fun clearStaleForegroundState(startId: Int? = null) {
+            val service = this as Service
+            service.stopForeground(Service.STOP_FOREGROUND_REMOVE)
+            NotificationManagerCompat.from(service).cancel(ServiceNotification.NOTIFICATION_ID)
+            if (startId != null) {
+                service.stopSelf(startId)
+            } else {
+                service.stopSelf()
+            }
+        }
+
         fun onBind(intent: Intent): IBinder? = if (intent.action == Action.SERVICE) {
+            if (data.state == ServiceState.Stopped) {
+                clearStaleForegroundState()
+            }
             data.binder
         } else {
             null
         }
 
         fun reload() {
-            if (DataStore.selectedProxy.getBlocking() == 0L) {
-                stopRunner(false, runBlocking { resolveRepository().getString(Res.string.profile_empty) })
-                return
-            }
-
-            val state = data.state
-            val restartCurrentService = javaClass == SagerConnection.serviceClass
-            when {
-                state == ServiceState.Stopped -> {
-                    if (restartCurrentService) {
-                        startRunner()
-                    } else {
-                        resolveRepository().startService()
-                    }
+            runOnMainDispatcher {
+                if (DataStore.selectedProxy.get() == 0L) {
+                    stopRunner(false, resolveRepository().getString(Res.string.profile_empty))
+                    return@runOnMainDispatcher
                 }
 
-                state.canStop -> {
-                    if (restartCurrentService) {
-                        stopRunner(true)
-                    } else {
-                        stopRunner(afterStop = resolveRepository()::startService)
+                val state = data.state
+                val restartCurrentService = javaClass == SagerConnection.serviceClass
+                when {
+                    state == ServiceState.Stopped -> {
+                        if (restartCurrentService) {
+                            startRunner()
+                        } else {
+                            resolveRepository().startService()
+                        }
                     }
-                }
 
-                else -> Logs.w("Illegal state $state when invoking use")
+                    state.canStop -> {
+                        if (restartCurrentService) {
+                            stopRunner(true)
+                        } else {
+                            stopRunner(afterStop = resolveRepository()::startService)
+                        }
+                    }
+
+                    else -> Logs.w("Illegal state $state when invoking use")
+                }
             }
         }
 
@@ -229,7 +245,7 @@ class BaseService {
             }
         }
 
-        fun killProcesses() {
+        suspend fun killProcesses() {
             data.backend.stop()
             wakeLock?.apply {
                 release()
@@ -309,19 +325,19 @@ class BaseService {
 
         @SuppressLint("UnspecifiedRegisterReceiverFlag")
         fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+            if (intent == null) {
+                if (data.state == ServiceState.Stopped) {
+                    clearStaleForegroundState(startId)
+                }
+                return Service.START_NOT_STICKY
+            }
+
             ServiceRegistry.baseService = this
 
             val data = data
             if (data.state != ServiceState.Stopped) return Service.START_NOT_STICKY
             data.notification = createNotifier("")
-            val profile = runBlocking { SagerDatabase.proxyDao.getById(DataStore.selectedProxy.getBlocking()) }
             this as Context
-            if (profile == null) { // gracefully shutdown: https://stackoverflow.com/q/47337857/2245107
-                stopRunner(false, runBlocking { resolveRepository().getString(Res.string.profile_empty) })
-                return Service.START_NOT_STICKY
-            }
-
-            setBootReceiverEnabled(DataStore.persistAcrossReboot.getBlocking())
             if (!data.closeReceiverRegistered) {
                 val filter = IntentFilter().apply {
                     addAction(Action.RELOAD)
@@ -353,6 +369,13 @@ class BaseService {
             data.changeState(ServiceState.Connecting)
             data.connectingJob = runOnDefaultDispatcher {
                 try {
+                    val profile = SagerDatabase.proxyDao.getById(DataStore.selectedProxy.get())
+                    if (profile == null) { // gracefully shutdown: https://stackoverflow.com/q/47337857/2245107
+                        stopRunner(false, resolveRepository().getString(Res.string.profile_empty))
+                        return@runOnDefaultDispatcher
+                    }
+
+                    setBootReceiverEnabled(DataStore.persistAcrossReboot.get())
                     data.notification.onTitle(profile.displayNameForService())
 
                     Executable.killAll()    // clean up old processes
@@ -394,6 +417,24 @@ class BaseService {
                 }
             }
             return Service.START_NOT_STICKY
+        }
+
+        fun onDestroy() {
+            if (data.state != ServiceState.Stopped && data.state != ServiceState.Stopping) {
+                stopRunner()
+            } else {
+                data.notification.destroy()
+                data.notification = NoopServiceNotifier
+                if (data.closeReceiverRegistered) {
+                    runCatching {
+                        (this as Service).unregisterReceiver(data.receiver)
+                    }
+                    data.closeReceiverRegistered = false
+                }
+            }
+            if (ServiceRegistry.baseService === this) {
+                ServiceRegistry.baseService = null
+            }
         }
     }
 

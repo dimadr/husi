@@ -1,8 +1,41 @@
 # AGENTS.md
 
-Read [CONTRIBUTING.md](./CONTRIBUTING.md) before writing code.
+Read [docs/code-style.md](./docs/code-style.md) before writing code. For full release packaging and cross-compilation details, see [docs/build.md](./docs/build.md).
+
+## Hard rule: do not touch the real environment
+
+- Never connect to, start, stop, restart, install, or reconfigure the user's real Husi daemon.
+- Never change the host's system proxy, network settings (including TUN and routes), system
+  services, or real Husi configuration and data.
+- Before running the app, scripts, or tests, verify that they cannot reach the real daemon or
+  modify host settings or data. A temporary app data directory alone is insufficient. This rule
+  applies to all commands below, including `make test`, `make test_gradle`, and `make desktop`.
+- Run verification that needs a live app or service only in an isolated environment with its
+  own services and settings. When isolation cannot be established, use static checks only.
 
 ## Tools & commands
+
+### Build and test through the Makefile
+
+Never hand-roll a `./gradlew` / `go` / `golangci-lint` invocation when a `make` target already
+covers it. The Makefile is the orchestration layer: it encodes the GOOS matrix, the zig cross
+compiler, the plugin exclusions and the right task names. Improvised command lines get those
+wrong.
+
+| Instead of                                     | Run                     |
+|------------------------------------------------|-------------------------|
+| `./gradlew :composeApp:allTests` / `:desktopTest` | `make test_gradle`      |
+| `:composeApp:wasmJsBrowserTest` (web dashboard tests) | `make test_web`    |
+| `:composeApp:compileKotlinDesktop` (compile check) | `make test_gradle`      |
+| `:composeApp:compileAndroidMain` (compile check)   | `make apk_debug`        |
+| `cd libcore && go test ./...`                  | `make test_go`          |
+| `golangci-lint run` (per GOOS)                 | `make lint_go`          |
+| `golangci-lint fmt`                            | `make fmt_go`           |
+| `:composeApp:lintAndroidMain` (NewApi check)   | `make lint_android`     |
+| everything at once                             | `make test`             |
+
+Reach for `./gradlew` only for something no target expresses, and only in the forms below,
+such as running one test class: `./gradlew :composeApp:desktopTest --tests fr.husi.SomeTest`.
 
 First-time setup — run once after a fresh clone or when submodules/assets are missing:
 
@@ -23,20 +56,21 @@ Common targets:
 | `make desktop` / `make desktop_release` | Run Compose desktop app |
 | `make desktop_uberjar` | Release jar (needs `husi-core` beside it or on `PATH`) |
 | `make desktop_package[_linux/_macos/_windows]` | Native packages |
-| `make desktop_package_windows_jbr DESKTOP_TARGET=...` | Windows zip/NSIS plus a -jbr pair with jlink JetBrains Runtime |
+| `make desktop_package_windows_jbr DESKTOP_TARGET=...` | Windows zip/MSI plus a -jbr pair with jlink JetBrains Runtime |
 | `make launcher` | Zig native UI launcher from `launcher/` |
-| `make plugin PLUGIN=<name>` | Plugin APK; valid: `hysteria2 juicity naive mieru shadowquic` |
+| `make plugin PLUGIN=<name>` | Plugin APK; valid: `hysteria2 juicity mieru shadowquic` |
 | `make icon` | Regenerate all icons from `art/` (needs `rsvg-convert` + ImageMagick) |
 | `make aboutlibraries` | Regenerate OSS license JSON |
 | `make generate_option` | Regenerate sing-box option mappings; output piped through `$CLIP` |
-| `make proto` | Re-vendor sing-box schema and regenerate Go gRPC stubs |
-| `make test` | `test_gradle` + `test_go` + `test_zig` |
-| `make test_gradle` | `./gradlew :composeApp:allTests` (JUnit5) |
+| `make proto` | Re-vendor sing-box/Mieru schemas and regenerate Go gRPC stubs |
+| `make test` | `test_gradle` + `test_web` + `test_go` + `test_zig` |
+| `make test_gradle` | `./gradlew :composeApp:desktopTest` (JUnit5) |
+| `make test_web` | `./gradlew :composeApp:wasmJsBrowserTest` (`commonTest` + `wasmJsTest` in headless Chrome) |
 | `make test_go` | `cd libcore && go test -v -count=1 -tags with_quic,badlinkname -ldflags=-checklinkname=0 ./...` |
 | `make test_zig` | zig build test in `launcher/` |
 | `make lint_go` | golangci-lint for linux + android + windows + darwin |
 | `make fmt_go` | golangci-lint fmt |
-| `make lint_android` | Android lint (NewApi only) over composeApp's `commonMain` + `androidMain` |
+| `make lint_android` | Android lint (NewApi only) over composeApp's `commonMain` + `jvmMain` + `androidMain` |
 
 Run a single Gradle test class: `./gradlew :composeApp:desktopTest --tests fr.husi.SomeTest`.
 Run a single Go test: `cd libcore && go test -tags with_quic,badlinkname -ldflags=-checklinkname=0 -run TestName ./pkg/...`.
@@ -57,6 +91,8 @@ Package `libcore` is what gomobile binds. An exported interface there whose meth
 - `daemon/started_service.proto` is vendored from the pinned sing-box by `make proto` — never edit it by hand.
 - `KEEP_STARTED_SERVICE_RPCS` in `buildScript/proto.sh` is the allowlist of upstream RPCs. Using a new upstream RPC means adding it to that list and re-running `make proto`; an allowlisted RPC that upstream renamed or dropped fails the run.
 - Adding a husi message means editing `husi/v1/`, then `make proto`.
+- `mieru/traffic_pattern.proto` is vendored from the pinned Mieru plugin submodule by `buildScript/mieru_proto.py` (also run by `make proto`). Never edit it by hand.
+- Kotlin messages and RPC clients are generated by Wire in `:proto` commonMain for Android, Desktop and Wasm. Android and Desktop use Wire with OkHttp, and Wasm uses the gRPC-Web bridge in `composeApp/browser`. Kotlin generation needs no protoc.
 - Go stubs are regenerated for `husi/v1` only — a second copy of `daemon/started_service.proto` in the binary would panic the protobuf registry.
 
 ### Room database migrations
@@ -65,7 +101,7 @@ Package `libcore` is what gomobile binds. An exported interface there whose meth
 
 ### aboutlibraries
 
-Do not run `exportLibraryDefinitions` and `exportLibraryDefinitionsDesktop` in one Gradle invocation: `configPath` is chosen from the start-parameter task names, so both tasks would share the desktop merge output. `aboutlibraries_go` scans the local module cache — run `go mod download` in `libcore` first.
+Run `exportLibraryDefinitions`, `exportLibraryDefinitionsDesktop`, and `exportLibraryDefinitionsWasmJs` in separate Gradle invocations: `configPath` is chosen from the start-parameter task names, so exports in the same invocation would share one platform's presets. `aboutlibraries_go` scans the local module cache — run `go mod download` in `libcore` first. `make aboutlibraries_web` collects Wasm dependencies and browser RPC production dependencies with npm's `license-checker-rseidelsohn`; web CI runs it before packaging.
 
 ### Icon pipeline
 
@@ -81,15 +117,34 @@ The desktop UI loads no Go code: there is no libcore jar. Anything that needs Go
 
 Windows payloads (launcher, `husi-core.exe`, installer) are Authenticode signed with the self-signed certificate in `release/windows/`. Nothing checks it at runtime. Building without a certificate requires explicit `WINDOWS_NO_SIGN=1`.
 
+### String resources & localization
+
+When adding new string resources, place them in the appropriate source set (`commonMain`, `jvmMain`, `androidMain`, `desktopMain`, or `wasmJsMain`) under `composeApp/src/<sourceSet>/composeResources/` and only add English (`values/strings.xml`) and the user's own language — never add translations for other languages.
+
 ## Project-specific context
 
 ### Desktop core binary
 
 `gradlew run` looks for `husi-core` under `libcore/build/<os>_<arch>/` (relative to the launch directory), then next to a packaged launcher, then on `PATH`. Build it with `make core_desktop`.
 
+### Demo API
+
+`husi-core demo` runs a simulated API. It provides live traffic, connections, proxy groups and logs
+without starting a proxy, loading user configuration or requiring administrator access.
+
+```sh
+make core_desktop
+# Linux amd64 example; use the matching libcore/build/<os>_<arch>/ directory.
+./libcore/build/linux_amd64/husi-core demo
+# Optional LAN access and Bearer authentication:
+./libcore/build/linux_amd64/husi-core demo --listen 0.0.0.0:9090 --secret demo-secret
+```
+
+The default address is `http://127.0.0.1:9090`, with no secret
+
 ### Android two-process model
 
-The app runs in two processes: UI and `:bg`. Only `:bg` loads libcore (`Seq.setContext`, `Libcore.initCore`, `boxService.start()`); the UI process must not touch any `fr.husi.libcore` class, and reaches Go the way the desktop does, through `CoreClient`. The binder (`SagerConnection`) is lifecycle-only — `BIND_AUTO_CREATE` starts/keeps `:bg` alive; the data plane is gRPC over `<filesDir>/api.sock`. Main-process work that no activity covers (WorkManager updates) wraps its core calls in `withBackgroundProcess`, as `BackgroundProcessHttpFetcher` does.
+The app runs in two processes: UI and `:bg`. Only `:bg` loads libcore (`Seq.setContext`, `Libcore.initCore`, `boxService.start()`); the UI process must not touch any `fr.husi.libcore` class, and reaches Go the way the desktop does, through `CoreClient`. The binder (`SagerConnection`) is lifecycle-only — `BIND_AUTO_CREATE` starts/keeps `:bg` alive; the data plane is gRPC over `<filesDir>/api.sock`. Main-process work that no activity covers (WorkManager updates) uses `withBackgroundProcess` for core calls. App HTTP and WebDAV use OkHttp in the calling process. The Android app uses the binder for initial certificate export. Subscription age decryption uses yan in the calling process.
 
 ### Desktop core host
 
@@ -107,3 +162,21 @@ Linux and Windows `husi-core` builds use no cgo: Cronet is loaded through purego
 
 Darwin keeps cgo (Cronet has no purego build there, and sing-box reads the system certificate store and DNS configuration through cgo). It builds natively on macOS with Xcode; on non-Darwin hosts it needs `zig` and `DARWIN_SDK=/path/to/MacOSX.sdk`.
 
+
+### Kotlin source sets
+
+`commonMain` holds only what the native app and the web dashboard both use: the shared
+dashboard and remote-tool UI and presentation models. `jvmMain` is shared by Android and
+Desktop and owns native gRPC sessions, Room/DataStore, local configuration, and native service
+integration. `skikoMain` is shared by Desktop and Wasm and owns Skia image and pointer
+implementations. `wasmJsMain` owns the web dashboard: its RPC session, presenters, screen
+bindings, Koin module, routes, browser JS interop and entrypoint; the same module also owns
+the static packaging.
+
+The source set is the platform boundary, so no package is named after a platform. Web code
+goes in the same feature package as its `jvmMain` counterpart (`ui.dashboard`, `ui.tools`,
+`tailscale`, ...).
+
+Pure tests belong in `commonTest`; tests using JVM services belong in `jvmTest`; portable Wire-message tests belong in `commonTest`;
+tests of web dashboard code belong in `wasmJsTest`. `make test_gradle` runs `commonTest` and
+`jvmTest` on the desktop JVM; `make test_web` runs `commonTest` and `wasmJsTest` in the browser.

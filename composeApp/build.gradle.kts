@@ -1,7 +1,10 @@
+import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import com.codingfeline.buildkonfig.compiler.FieldSpec.Type.INT
 import com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.gradle.jvm.tasks.Jar
+import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
@@ -25,8 +28,8 @@ enum class DesktopPlatform(
     val composeDependencyId: String,
     val nativeNames: Set<String>,
     val jnaName: String,
-    /** OS part of the `kurpc-natives-jvm` classifier. */
-    val kurpcName: String,
+    /** OS token in libghostty desktop resources. */
+    val ghosttyName: String,
 ) {
     Linux(
         id = "linux",
@@ -34,7 +37,7 @@ enum class DesktopPlatform(
         composeDependencyId = "linux",
         nativeNames = setOf("linux"),
         jnaName = "linux",
-        kurpcName = "linux",
+        ghosttyName = "linux",
     ),
     Darwin(
         id = "darwin",
@@ -42,7 +45,7 @@ enum class DesktopPlatform(
         composeDependencyId = "macos",
         nativeNames = setOf("osx", "darwin"),
         jnaName = "darwin",
-        kurpcName = "macos",
+        ghosttyName = "macos",
     ),
     Windows(
         id = "windows",
@@ -50,7 +53,7 @@ enum class DesktopPlatform(
         composeDependencyId = "windows",
         nativeNames = setOf("windows"),
         jnaName = "win32",
-        kurpcName = "windows",
+        ghosttyName = "windows",
     ),
     ;
 
@@ -81,8 +84,8 @@ enum class DesktopArch(
     val nativeNames: Set<String>,
     val jnaName: String,
     val nucleusName: String,
-    /** Arch part of the `kurpc-natives-jvm` classifier. */
-    val kurpcName: String,
+    /** Architecture token in libghostty desktop resources. */
+    val ghosttyName: String,
 ) {
     Amd64(
         id = "amd64",
@@ -92,7 +95,7 @@ enum class DesktopArch(
         nativeNames = setOf("x64", "amd64"),
         jnaName = "x86-64",
         nucleusName = "x64",
-        kurpcName = "x86_64",
+        ghosttyName = "x86_64",
     ),
     Arm64(
         id = "arm64",
@@ -102,7 +105,7 @@ enum class DesktopArch(
         nativeNames = setOf("arm64", "aarch64"),
         jnaName = "aarch64",
         nucleusName = "aarch64",
-        kurpcName = "aarch64",
+        ghosttyName = "aarch64",
     ),
     ;
 
@@ -120,11 +123,6 @@ data class DesktopTarget(
     val arch: DesktopArch,
 ) {
     val id: String = "${platform.id}/${arch.id}"
-    /**
-     * libkurpc for this target. kurpc extracts it from the jar at its own resource path, outside
-     * the `natives/` tree the release jar filter rewrites, so it needs no sidecar.
-     */
-    val kurpcNativesClassifier: String = "${platform.kurpcName}-${arch.kurpcName}"
     val composeDependencyNotation: String =
         "org.jetbrains.compose.desktop:desktop-jvm-${platform.composeDependencyId}-${arch.composeDependencyId}"
     val nativeKeepPrefixes: Set<String> =
@@ -148,8 +146,7 @@ data class DesktopTarget(
         )
     /** Where libghostty keeps its JNI library for every target, one directory each. */
     val ghosttyNativePrefix: String = "io/github/xchacha20_poly1305/libghostty/native/"
-    /** libghostty names its native directories with the same OS and arch tokens as kurpc. */
-    val ghosttyNativeKeepPrefix: String = "$ghosttyNativePrefix${platform.kurpcName}-${arch.kurpcName}/"
+    val ghosttyNativeKeepPrefix: String = "$ghosttyNativePrefix${platform.ghosttyName}-${arch.ghosttyName}/"
     val skikoNativeKeepEntries: Set<String> =
         buildSet {
             val baseName = "skiko-${platform.composeDependencyId}-${arch.composeDependencyId}"
@@ -238,7 +235,7 @@ val checkLibcoreAar = tasks.register("checkLibcoreAar") {
 
 
 val bundledAssetFiles = listOf("geoip.tgz", "geosite.tgz")
-val bundledAssetsDir = layout.projectDirectory.dir("src/commonMain/composeResources/files/sing-box").asFile
+val bundledAssetsDir = layout.projectDirectory.dir("src/jvmMain/composeResources/files/sing-box").asFile
 val warnMissingAssets = tasks.register("warnMissingBundledAssets") {
     description = "Warns when the geoip/geosite assets have not been downloaded yet."
     val assetsDirPath = bundledAssetsDir.path
@@ -258,7 +255,7 @@ tasks.matching { it.name.startsWith("compile") }.configureEach {
     if (name.contains("Android", ignoreCase = true)) {
         dependsOn(checkLibcoreAar)
     }
-    dependsOn(warnMissingAssets)
+    if (!name.contains("Wasm", ignoreCase = true)) dependsOn(warnMissingAssets)
 }
 
 val desktopPackageName = packageNameProvider.get().trim()
@@ -318,6 +315,51 @@ val generateDesktopPlatformInfo = tasks.register<GeneratePlatformInfoTask>("gene
     )
 }
 
+val installBrowserAssets = tasks.register<Exec>("installBrowserAssets") {
+    group = "web"
+    description = "Install the pinned browser asset dependencies."
+    workingDir("browser")
+    commandLine("npm", "ci")
+    inputs.files("browser/package.json", "browser/package-lock.json")
+    outputs.dir("browser/node_modules")
+}
+
+val buildBrowserAssets = tasks.register<Exec>("buildBrowserAssets") {
+    group = "web"
+    description = "Bundle browser API, storage, file helpers and the startup indicator."
+    dependsOn(installBrowserAssets)
+    workingDir("browser")
+    commandLine("npm", "run", "build")
+    inputs.dir("browser/src")
+    inputs.files(
+        "browser/build.mjs",
+        "browser/tsconfig.json",
+        "browser/package.json",
+        "browser/package-lock.json",
+    )
+    outputs.dir("browser/dist")
+}
+
+val ghosttyWasm = configurations.create("ghosttyWasm") {
+    isCanBeConsumed = false
+}
+
+dependencies {
+    add(
+        ghosttyWasm.name,
+        "io.github.xchacha20-poly1305:libghostty-wasm-js:${libs.versions.libghostty.get()}:ghostty-vt@wasm",
+    )
+}
+
+val prepareWebResources = tasks.register<Sync>("prepareWebResources") {
+    group = "web"
+    description = "Collect browser assets and the Ghostty Wasm runtime."
+    dependsOn(buildBrowserAssets)
+    from("browser/dist")
+    from(ghosttyWasm) { rename { "ghostty-vt.wasm" } }
+    into(layout.buildDirectory.dir("generated/webResources"))
+}
+
 kotlin {
     compilerOptions {
         freeCompilerArgs.add("-Xexpect-actual-classes")
@@ -337,7 +379,7 @@ kotlin {
         androidResources {
             enable = true
         }
-        // commonMain compiles against the desktop JDK, so only lint notices a JDK API that
+        // jvmMain compiles against the desktop JDK, so only lint notices a JDK API that
         // Android lacks below minSdk.
         lint {
             checkOnly += "NewApi"
@@ -347,42 +389,79 @@ kotlin {
 
     jvm("desktop")
 
+    @OptIn(ExperimentalWasmDsl::class)
+    wasmJs {
+        browser {
+            commonWebpackConfig { outputFileName = "husi.js" }
+        }
+        binaries.executable()
+    }
+
+    @OptIn(ExperimentalKotlinGradlePluginApi::class)
+    applyDefaultHierarchyTemplate {
+        common {
+            group("jvm") {
+                withJvm()
+                withCompilations {
+                    it.target.platformType == KotlinPlatformType.androidJvm
+                }
+            }
+            group("skiko") {
+                withJvm()
+                withWasmJs()
+            }
+        }
+    }
+
     sourceSets {
-        val commonMain = getByName("commonMain") {
+        getByName("wasmJsMain") {
+            resources.srcDir(prepareWebResources)
             dependencies {
-                implementation(libs.kurpc)
+                implementation(libs.filekit.dialogs.compose)
+            }
+        }
+
+        getByName("commonMain") {
+            dependencies {
+                implementation(project(":proto"))
+                implementation(libs.androidx.datastore.preferences.core)
                 implementation(libs.jetbrains.compose.foundation)
                 implementation(libs.jetbrains.compose.material3)
-                implementation(libs.jetbrains.compose.animation.graphics)
+                implementation(libs.jetbrains.compose.material3.adaptive.navigation.suite)
                 implementation(libs.jetbrains.compose.components.resources)
                 implementation(libs.jetbrains.compose.ui.tooling.preview)
-                implementation(libs.jetbrains.lifecycle.viewmodel.navigation3)
                 implementation(libs.jetbrains.lifecycle.runtime.compose)
-                implementation(libs.jetbrains.navigation3.ui)
-                implementation(libs.kotlinx.collections.immutable)
-                implementation(libs.androidx.datastore.preferences)
-                implementation(libs.androidx.room.runtime)
-                implementation(libs.androidx.sqlite.bundled)
                 implementation(libs.kotlinx.serialization.json)
-                implementation(libs.kotlinx.serialization.protobuf)
                 implementation(libs.kotlinx.datetime)
-
-                implementation(libs.ini4j)
-                implementation(libs.okio)
-                implementation(libs.fastscroller.material3)
-                implementation(libs.filekit.dialogs.compose)
-                implementation(libs.aboutlibraries.compose.m3)
+                implementation(libs.kotlinx.collections.immutable)
+                implementation(libs.fastscroller.core)
                 implementation(libs.haze.blur.material3)
-                implementation(libs.zxing.core)
-                implementation(libs.kpuri)
                 implementation(libs.libghostty.compose)
-                implementation(project(":proto"))
-                implementation(project(":library:DragDropSwipeLazyColumn"))
+                implementation(libs.aboutlibraries.compose.m3)
                 implementation(project(":library:ComposePreference"))
-
                 implementation(project.dependencies.platform(libs.koin.bom))
                 implementation(libs.koin.compose.viewmodel)
                 implementation(libs.koin.compose.navigation3)
+                implementation(libs.jetbrains.lifecycle.viewmodel.navigation3)
+                implementation(libs.jetbrains.navigation3.ui)
+            }
+        }
+        getByName("jvmMain") {
+            dependencies {
+                implementation(libs.okhttp)
+                implementation(libs.jetbrains.compose.animation.graphics)
+                implementation(libs.androidx.datastore.preferences)
+                implementation(libs.androidx.sqlite.bundled)
+                implementation(libs.androidx.room.runtime)
+
+                implementation(libs.ini4j)
+                implementation(libs.okio)
+                implementation(libs.filekit.dialogs.compose)
+                implementation(libs.zxing.core)
+                implementation(libs.kpuri)
+                implementation(libs.yan)
+                implementation(project(":library:DragDropSwipeLazyColumn"))
+
             }
         }
         val androidMain = getByName("androidMain") {
@@ -395,6 +474,7 @@ kotlin {
                 )
 
                 implementation(libs.kotlinx.coroutines.android)
+                implementation(libs.bctls)
 
                 implementation(libs.androidx.appcompat)
                 implementation(libs.androidx.work.multiprocess)
@@ -412,6 +492,7 @@ kotlin {
                 implementation(libs.androidx.camera.lifecycle)
                 implementation(libs.androidx.camera.camera2)
                 implementation(libs.androidx.camera.compose)
+                implementation(libs.androidx.concurrent.futures.ktx)
 
                 implementation(libs.smali.dexlib2.get().toString()) {
                     exclude(group = "com.google.guava", module = "guava")
@@ -422,10 +503,13 @@ kotlin {
                 implementation(libs.androidx.tv.material)
             }
         }
-        val commonTest = getByName("commonTest") {
+        getByName("commonTest").dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.kotlinx.coroutines.test)
+        }
+        getByName("jvmTest") {
             dependencies {
                 implementation(kotlin("test"))
-                implementation(libs.kotlinx.coroutines.test)
                 implementation(libs.mockk)
                 implementation(project.dependencies.platform(libs.junit.bom))
                 implementation(libs.junit.jupiter.api)
@@ -435,6 +519,9 @@ kotlin {
         }
         val desktopMain = getByName("desktopMain") {
             kotlin.srcDir(generateDesktopPlatformInfo)
+            if (desktopTarget.platform == DesktopPlatform.Windows) {
+                resources.srcDir("src/desktopMain/windowsResources")
+            }
             dependencies {
                 if (requestedDesktopTarget == null) {
                     implementation(compose.desktop.currentOs)
@@ -450,13 +537,6 @@ kotlin {
                 implementation(libs.nucleus.darkmode.detector)
                 implementation(libs.nucleus.autolaunch)
                 implementation(libs.nucleus.scheduler)
-                // The KMP dependency DSL has no variantOf; the classifier goes in the notation.
-                libs.kurpc.natives.jvm.get().let { natives ->
-                    implementation(
-                        "${natives.module}:${natives.versionConstraint.requiredVersion}:" +
-                            desktopTarget.kurpcNativesClassifier,
-                    )
-                }
             }
         }
         getByName("desktopTest") {
@@ -500,25 +580,59 @@ compose.resources {
 val commonAboutLibrariesDir = layout.projectDirectory.dir("src/commonMain/aboutlibraries")
 val desktopAboutLibrariesDir = layout.projectDirectory.dir("src/desktopMain/aboutlibraries")
 val desktopAboutLibrariesConfig = layout.buildDirectory.dir("aboutlibraries-desktop-config")
+val webAboutLibrariesConfig = layout.buildDirectory.dir("aboutlibraries-web-config")
+val browserAboutLibrariesConfig = layout.buildDirectory.dir("aboutlibraries-browser")
 val exportDesktopAboutLibraries = gradle.startParameter.taskNames.any { taskName ->
     taskName.substringAfterLast(':').equals("exportLibraryDefinitionsDesktop", ignoreCase = true)
+}
+val exportWebAboutLibraries = gradle.startParameter.taskNames.any { taskName ->
+    taskName.substringAfterLast(':').equals("exportLibraryDefinitionsWasmJs", ignoreCase = true)
+}
+
+val collectBrowserAboutLibraries = tasks.register<Exec>("collectBrowserAboutLibraries") {
+    description = "Collect SPDX license identifiers for browser production dependencies."
+    dependsOn(installBrowserAssets)
+    workingDir("browser")
+    commandLine("npm", "run", "collect-licenses")
+    inputs.files("browser/package.json", "browser/package-lock.json")
+    outputs.file("browser/generated/npm-licenses.json")
+}
+
+val convertBrowserAboutLibraries = tasks.register<Exec>("convertBrowserAboutLibraries") {
+    description = "Convert the npm license-checker report to AboutLibraries metadata."
+    dependsOn(collectBrowserAboutLibraries)
+    workingDir("browser")
+    commandLine("node", "convert-licenses.mjs", browserAboutLibrariesConfig.get().asFile.absolutePath)
+    inputs.file("browser/convert-licenses.mjs")
+    inputs.file("browser/generated/npm-licenses.json")
+    outputs.dir(browserAboutLibrariesConfig)
+}
+
+val mergeWebAboutLibraries = tasks.register<Sync>("mergeWebAboutLibraries") {
+    description = "Merge shared license presets with npm dependencies for the web dashboard."
+    from(commonAboutLibrariesDir) { exclude("libraries/go_*.json") }
+    from(convertBrowserAboutLibraries)
+    into(webAboutLibrariesConfig)
 }
 
 val mergeDesktopAboutLibraries = tasks.register<Sync>("mergeDesktopAboutLibraries") {
     description = "Merges shared and desktop-only AboutLibraries presets."
     from(commonAboutLibrariesDir)
     from(desktopAboutLibrariesDir)
+    if (desktopTarget.platform == DesktopPlatform.Windows) {
+        from(layout.projectDirectory.dir("src/desktopMain/windowsAboutLibraries"))
+    }
     into(desktopAboutLibrariesConfig)
 }
 
 aboutLibraries {
     offlineMode = true
     collect {
-        // Desktop-only presets are merged in only for exportLibraryDefinitionsDesktop.
-        configPath = if (exportDesktopAboutLibraries) {
-            desktopAboutLibrariesConfig.get().asFile
-        } else {
-            commonAboutLibrariesDir.asFile
+        // Each platform export runs separately because the plugin shares configPath across tasks.
+        configPath = when {
+            exportWebAboutLibraries -> webAboutLibrariesConfig.get().asFile
+            exportDesktopAboutLibraries -> desktopAboutLibrariesConfig.get().asFile
+            else -> commonAboutLibrariesDir.asFile
         }
     }
     export {
@@ -529,11 +643,18 @@ aboutLibraries {
         create("desktop") {
             outputFile = file("src/desktopMain/composeResources/files/aboutlibraries.json")
         }
+        create("wasmJs") {
+            outputFile = file("src/wasmJsMain/composeResources/files/aboutlibraries.json")
+        }
     }
 }
 
 tasks.named("exportLibraryDefinitionsDesktop") {
     dependsOn(mergeDesktopAboutLibraries)
+}
+
+tasks.named("exportLibraryDefinitionsWasmJs") {
+    dependsOn(mergeWebAboutLibraries)
 }
 
 ksp {
@@ -548,6 +669,18 @@ dependencies {
 
 tasks.matching { it.name == "packageReleaseUberJarForCurrentOS" }.configureEach {
     if (this is Jar) {
+        // Signatures of input JARs are invalid after shrinking and repackaging.
+        exclude(
+            "META-INF/maven/**",
+            "META-INF/native-image/**",
+            "META-INF/proguard/**",
+            "META-INF/com.android.tools/**",
+            "META-INF/*.SF",
+            "META-INF/*.RSA",
+            "META-INF/*.DSA",
+            "META-INF/*.EC",
+        )
+
         // Exclude non-target native binaries from dependency family buckets.
 
         val nativeKeepPrefixes = desktopTarget.nativeKeepPrefixes
@@ -631,4 +764,22 @@ tasks.matching { it.name == "packageReleaseUberJarForCurrentOS" }.configureEach 
 
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
+}
+
+// Webpack emits index.html with Wasm preloads and the inlined startup indicator.
+tasks.withType<AbstractCopyTask>().matching {
+    it.name.startsWith("wasmJsBrowser") && it.name.endsWith("Distribution")
+}.configureEach {
+    exclude("index.template.html", "loading-indicator.js", "loading-indicator.css")
+}
+
+val webZip = tasks.register<Zip>("webZip") {
+    group = "web"
+    description = "Package the browser dashboard for release."
+    dependsOn("wasmJsBrowserDistribution")
+    from(layout.buildDirectory.dir("dist/wasmJs/productionExecutable"))
+    archiveFileName.set("dashboard.zip")
+    destinationDirectory.set(layout.buildDirectory.dir("distributions"))
+    isPreserveFileTimestamps = false
+    isReproducibleFileOrder = true
 }
