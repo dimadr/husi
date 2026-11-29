@@ -449,6 +449,8 @@ kotlin {
         getByName("jvmMain") {
             dependencies {
                 implementation(libs.okhttp)
+                implementation(libs.retrofit)
+                implementation(libs.retrofit.converter.kotlinx.serialization)
                 implementation(libs.jetbrains.compose.animation.graphics)
                 implementation(libs.androidx.datastore.preferences)
                 implementation(libs.androidx.sqlite.bundled)
@@ -456,6 +458,7 @@ kotlin {
 
                 implementation(libs.ini4j)
                 implementation(libs.okio)
+                implementation(libs.bcprov)
                 implementation(libs.filekit.dialogs.compose)
                 implementation(libs.zxing.core)
                 implementation(libs.kpuri)

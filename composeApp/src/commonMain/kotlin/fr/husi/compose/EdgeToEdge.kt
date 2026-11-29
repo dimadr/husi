@@ -1,8 +1,6 @@
-@file:OptIn(ExperimentalLayoutApi::class)
 
 package fr.husi.compose
 
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -10,12 +8,10 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.union
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Stable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 
 /**
  * Make content expand to the bottom of three-button navigation bar.
@@ -59,28 +55,15 @@ fun extraBottomPadding(): PaddingValues {
  */
 @Composable
 fun PaddingValues.withNavigation(): PaddingValues {
-    return this + PaddingValues(
-        start = calculateStartPadding(LocalLayoutDirection.current),
-        end = calculateEndPadding(LocalLayoutDirection.current),
-        bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+    val layoutDirection = LocalLayoutDirection.current
+    val navigationBottom = WindowInsets.navigationBars
+        .union(navigationBarsAlwaysInsets())
+        .asPaddingValues()
+        .calculateBottomPadding()
+    return PaddingValues(
+        start = calculateStartPadding(layoutDirection),
+        top = calculateTopPadding(),
+        end = calculateEndPadding(layoutDirection),
+        bottom = maxOf(calculateBottomPadding(), navigationBottom),
     )
 }
-
-// FIXME: This API is added back in compose 1.11.0-beta01.
-@Stable
-operator fun PaddingValues.plus(other: PaddingValues): PaddingValues =
-    object : PaddingValues {
-        override fun calculateLeftPadding(layoutDirection: LayoutDirection): Dp =
-            this@plus.calculateLeftPadding(layoutDirection) +
-                    other.calculateLeftPadding(layoutDirection)
-
-        override fun calculateTopPadding(): Dp =
-            this@plus.calculateTopPadding() + other.calculateTopPadding()
-
-        override fun calculateRightPadding(layoutDirection: LayoutDirection): Dp =
-            this@plus.calculateRightPadding(layoutDirection) +
-                    other.calculateRightPadding(layoutDirection)
-
-        override fun calculateBottomPadding(): Dp =
-            this@plus.calculateBottomPadding() + other.calculateBottomPadding()
-    }
