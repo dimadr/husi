@@ -121,9 +121,11 @@ private fun StandardV2RayBean.parseDuckSoftTlsQueries(url: Url) {
 
         if (it.contains("://")) {
             echQueryServerName = it.substringBefore("://", "").substringBefore("+", "")
-        } else runCatching {
-            if (it.b64Decode().isNotEmpty()) {
-                echConfig = it.toECHPem()
+        } else {
+            val _ = runCatching {
+                if (it.b64Decode().isNotEmpty()) {
+                    echConfig = it.toECHPem()
+                }
             }
         }
     }
@@ -275,13 +277,12 @@ private fun parseCsvVMess(csv: String): VMessBean {
             it.startsWith("tls-host=") -> bean.host = it.substringAfter("=")
             it.startsWith("obfs=") -> bean.v2rayTransport = it.substringAfter("=")
             it.startsWith("obfs-path=") || it.contains("Host:") -> {
-                runCatching {
+                val _ = runCatching {
                     bean.path = it.substringAfter("obfs-path=\"").substringBefore("\"obfs")
                 }
-                runCatching {
+                val _ = runCatching {
                     bean.host = it.substringAfter("Host:").substringBefore("[")
                 }
-
             }
 
         }
@@ -441,7 +442,8 @@ fun buildSingBoxOutboundStreamSettings(bean: StandardV2RayBean): V2RayTransportO
         "http" -> {
             return V2RayTransportOptions_V2RayHTTPOptions().apply {
                 type = TRANSPORT_HTTP
-                if (!bean.isTLS) method = HttpMethod.GET // v2ray tcp header
+                method = bean.httpMethod.trim().uppercase().blankAsNull()
+                if (method == null && !bean.isTLS) method = HttpMethod.GET // v2ray tcp header
                 if (bean.host.isNotBlank()) {
                     host = bean.host.listByLineOrComma().toMutableList()
                 }
@@ -659,6 +661,7 @@ fun parseStandardV2RayOutbound(json: JSONMap): StandardV2RayBean {
                     is V2RayTransportOptions_V2RayHTTPOptions -> {
                         bean.host = transport.host?.joinToString("\n").orEmpty()
                         bean.path = transport.path.orEmpty()
+                        bean.httpMethod = transport.method.orEmpty()
                         bean.headers = transport.headers?.let {
                             parseHeader(it).map { entry ->
                                 entry.key + ":" + entry.value.joinToString(",")
@@ -735,6 +738,7 @@ fun parseTransport(json: JSONMap): V2RayTransportOptions? = when (json["type"]?.
         type = TRANSPORT_HTTP
         host = listable<String>(json["host"])
         path = json["path"]?.toString()
+        method = json["method"]?.toString()
         headers = (json["headers"] as? JSONMap)?.let {
             parseHeader(it).toMutableMap()
         } ?: mutableMapOf()

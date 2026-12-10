@@ -37,6 +37,7 @@ import fr.husi.proto.v1.PingProtocol
 import fr.husi.proto.v1.PluginProcessSpec
 import fr.husi.proto.v1.RootCertificateStore
 import fr.husi.proto.v1.SchemaKind
+import fr.husi.proto.v1.SetSystemProxyRequest
 import fr.husi.proto.v1.StartServiceRequest
 import fr.husi.proto.v1.URLTestOptions
 import io.github.vinceglb.filekit.PlatformFile
@@ -131,6 +132,14 @@ open class FakeCoreClient : CoreClient {
         lastTailscaleLogout = tag
     }
 
+    var lastTailscaleReauthenticate: String? = null
+    var tailscaleReauthenticateThrowable: Throwable? = null
+
+    override suspend fun tailscaleReauthenticate(tag: String) {
+        tailscaleReauthenticateThrowable?.let { throw it }
+        lastTailscaleReauthenticate = tag
+    }
+
     var lastTailscaleCertificate: Triple<String, String, Long>? = null
     var nextTailscaleCertificate: TailscaleCertificate = TailscaleCertificate()
 
@@ -211,7 +220,10 @@ open class FakeCoreClient : CoreClient {
         return nextVersion
     }
 
-    override suspend fun getDaemonVersion(): Version = nextDaemonVersion
+    override suspend fun getDaemonVersion(): Version {
+        daemonVersionThrowable?.let { throw it }
+        return nextDaemonVersion
+    }
     override suspend fun getStartedAt(): Long = nextStartedAt
     override suspend fun daemonUrlTest(outboundTag: String) {
         lastDaemonUrlTestTag = outboundTag
@@ -222,6 +234,7 @@ open class FakeCoreClient : CoreClient {
     var getVersionCalls: Int = 0
     var getVersionThrowable: Throwable? = null
     var nextDaemonVersion: Version = Version()
+    var daemonVersionThrowable: Throwable? = null
     var nextStartedAt: Long = 0L
     var lastDaemonUrlTestTag: String? = null
     var daemonUrlTestCalls: Int = 0
@@ -422,6 +435,14 @@ open class FakeCoreClient : CoreClient {
     override suspend fun getClientMetadata(): GetClientMetadataResponse = nextClientMetadata
 
     override suspend fun setStartAtBoot(enabled: Boolean) = Unit
+
+    val setSystemProxyRequests = mutableListOf<SetSystemProxyRequest>()
+    var setSystemProxyThrowable: Throwable? = null
+
+    override suspend fun setSystemProxy(request: SetSystemProxyRequest) {
+        setSystemProxyRequests += request
+        setSystemProxyThrowable?.let { throw it }
+    }
 
     override suspend fun probe() {
         probeCalls += 1

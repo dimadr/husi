@@ -4,9 +4,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,7 +52,7 @@ fun <T> AutoCompleteSuggestionList(
             if (height == null || viewportHeight <= 0) return@snapshotFlow null
             val top = (0 until index).sumOf { itemHeights[it] ?: 0 }
             top to height
-        }.filterNotNull().distinctUntilChanged().collect { (top, height) ->
+        }.filterNotNull().distinctUntilChanged().collect { [top, height] ->
             val offset = scrollState.value
             val target = when {
                 top < offset -> top
@@ -69,8 +69,8 @@ fun <T> AutoCompleteSuggestionList(
             .onSizeChanged { viewportHeight = it.height }
             .verticalScroll(scrollState),
     ) {
-        for ((index, suggestion) in suggestions.withIndex()) {
-            DropdownMenuItem(
+        for ([index, suggestion] in suggestions.withIndex()) {
+            SelectableDropdownMenuItem(
                 selected = index == selectedIndex,
                 text = { itemContent(suggestion) },
                 onClick = { onChooseSuggestion(suggestion) },

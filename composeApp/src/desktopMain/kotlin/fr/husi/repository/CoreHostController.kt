@@ -107,12 +107,14 @@ internal class CoreHostController(
     private val resolveCoreBinary: () -> PlatformFile? = ::resolveHusiCoreBinary,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val systemProxyBackend: SystemProxyBackend = platformSystemProxyBackend(),
+    systemProxyBackend: SystemProxyBackend? = null,
     private val daemonBasePath: String = daemonSocketBasePath(),
     private val createDaemonClient: (String) -> CoreClient = { path ->
         WireCoreClient.local { path }
     },
 ) {
+    private val systemProxyBackend: SystemProxyBackend = systemProxyBackend
+        ?: platformSystemProxyBackend(daemonClient = { if (connectedToDaemon) coreClient else null })
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val access = Mutex()
 
@@ -471,7 +473,7 @@ internal class CoreHostController(
             Logs.d("No daemon found, falling back to session: ${e.message}")
             return false
         } finally {
-            runCatching { probeClient.close() }
+            val _ = runCatching { probeClient.close() }
         }
 
         switchToDaemonClient(daemonPath)
@@ -484,7 +486,7 @@ internal class CoreHostController(
     }
 
     private suspend fun switchToDaemonClient(daemonPath: String) {
-        runCatching { coreClient.close() }
+        val _ = runCatching { coreClient.close() }
         repository.coreSocketBasePath = daemonPath
     }
 
@@ -500,7 +502,7 @@ internal class CoreHostController(
         TailscaleNotificationWatcher.stop()
         trafficLooper?.stop()
         trafficLooper = null
-        runCatching { coreClient.close() }
+        val _ = runCatching { coreClient.close() }
         repository.resetCoreSocketBasePath()
         connectedToDaemon = false
         apiVersionMismatch = false
@@ -704,7 +706,7 @@ internal class CoreHostController(
         if (cacheFiles.isNotEmpty()) {
             withContext(ioDispatcher) {
                 for (file in cacheFiles) {
-                    runCatching { file.deleteBlocking() }
+                    val _ = runCatching { file.deleteBlocking() }
                 }
             }
             cacheFiles.clear()
@@ -853,7 +855,7 @@ internal class CoreHostController(
         teardown: SessionTeardown = SessionTeardown.Graceful,
     ) {
         markHostLost()
-        runCatching {
+        val _ = runCatching {
             GlobalContext.getOrNull()?.get<CoreClient>()?.close()
         }
 
@@ -972,7 +974,7 @@ internal class CoreHostController(
 
     companion object {
 
-        const val API_VERSION = 4
+        const val API_VERSION = 5
 
         private val HOST_READY_TIMEOUT = 15.seconds
 

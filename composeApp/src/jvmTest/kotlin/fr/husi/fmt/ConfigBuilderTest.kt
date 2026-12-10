@@ -6,6 +6,7 @@ import fr.husi.Key
 import fr.husi.PLUGIN_CA_FILE
 import fr.husi.ProtocolProvider
 import fr.husi.RuleProvider
+import fr.husi.bg.PluginConfig
 import fr.husi.bg.buildPluginSpecs
 import fr.husi.bg.initPlugins
 import fr.husi.database.AssetEntity
@@ -51,6 +52,7 @@ import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -1715,7 +1717,7 @@ class ConfigBuilderTest : HusiKoinTest() {
             2,
             externalEntries.map { it.value.requireBean().finalPort }.toSet().size,
         )
-        for ((_, profile) in externalEntries) {
+        for ([_, profile] in externalEntries) {
             val bean = profile.requireBean()
             assertEquals(LOCALHOST4, bean.finalAddress)
             assertTrue(bean.finalPort in 1..65535)
@@ -2926,6 +2928,42 @@ class ConfigBuilderTest : HusiKoinTest() {
     }
 
     @Test
+    fun `buildConfig should pre-resolve sunnyquic extra path domains and ignore bind-addr`() = runBlocking {
+        DataStore.serviceMode.set(Key.MODE_PROXY)
+        disableFakeDns()
+        val group = ProxyGroup(name = "group").applyDefaultValues()
+        group.id = SagerDatabase.groupDao.createGroup(group)
+
+        val proxy = ProxyEntity(groupId = group.id, userOrder = 1).putBean(
+            ShadowQUICBean().apply {
+                name = "sunnyquic"
+                serverAddress = "primary.example.com"
+                serverPort = 443
+                subProtocol = ShadowQUICBean.SUB_PROTOCOL_SUNNY_QUIC
+                extraPaths = listOf(
+                    "  extra-one.example.com:8443  ",
+                    "eth0 -> extra-two.example.com:8443",
+                    "[::]:0 -> [2606:4700:4700::1111]:443",
+                    "1.1.1.1:443",
+                ).joinToString("\n")
+            }.applyDefaultValues(),
+        )
+        proxy.id = SagerDatabase.proxyDao.addProxy(proxy)
+
+        val result = buildConfig(proxy)
+
+        assertNotNull(serverDomainRule(result, "primary.example.com"))
+        assertNotNull(serverDomainRule(result, "extra-one.example.com"))
+        assertNotNull(serverDomainRule(result, "extra-two.example.com"))
+        val allDomains = parseDnsRules(result)
+            .flatMap { it["domain"]?.jsonArray.orEmpty() }
+            .map { it.jsonPrimitive.content }
+        assertFalse("eth0" in allDomains)
+        assertFalse("2606:4700:4700::1111" in allDomains)
+        assertFalse("1.1.1.1" in allDomains)
+    }
+
+    @Test
     fun `buildConfig should let a first-hop juicity plugin protect its sockets under VPN`() = runBlocking {
         DataStore.serviceMode.set(Key.MODE_VPN)
         DataStore.tunAutoRedirect.set(true)
@@ -3093,7 +3131,7 @@ class ConfigBuilderTest : HusiKoinTest() {
             assertTrue(result.metadata.protectedPluginPorts.isEmpty())
             assertTrue(parseInbounds(result).none { it["type"]?.jsonPrimitive?.content == SingBoxOptions.TYPE_DIRECT })
             val pluginPort = result.metadata.externalIndex.single().chain.keys.single()
-            val spec = buildPluginSpecs(result.metadata, mapOf(pluginPort to (proxy.type to "{}"))).single()
+            val spec = buildPluginSpecs(result.metadata, mapOf(pluginPort to PluginConfig(proxy.type, "{}"))).single()
             assertEquals(link.absolutePath, spec.command.first())
             val bypass = parseRouteRules(result).first()
             assertEquals(SingBoxOptions.ACTION_BYPASS, bypass["action"]?.jsonPrimitive?.content)

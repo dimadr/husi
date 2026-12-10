@@ -6,7 +6,7 @@
 # renovate: datasource=golang-version depName=go
 GO_VERSION="1.27.4"
 # renovate: datasource=node-version depName=node
-NODE_VERSION="26.13.1"
+NODE_VERSION="26.14.0"
 # renovate: datasource=github-releases depName=rust-lang/rust
 RUST_VERSION="1.100.1"
 # The only JDK in use: CI builds with it (.github/actions/setup-jbr), and its
@@ -14,7 +14,7 @@ RUST_VERSION="1.100.1"
 # JAVA_VERSION is the JBR feature version: the host jlink links these jmods,
 # and jlink cannot read jmods newer than itself.
 # renovate: datasource=github-releases depName=JetBrains/JetBrainsRuntime
-JBR_RELEASE="25.0.5.1b635.102"
+JBR_RELEASE="25.0.5.1b635.117"
 JBR_VERSION="${JBR_RELEASE%b*}"
 JBR_BUILD="${JBR_RELEASE#*b}"
 JAVA_VERSION="${JBR_VERSION%%.*}"
@@ -34,4 +34,4 @@ PROTOC_VERSION="36.1"
 GEOIP_VERSION="20261112"
 
 # renovate: datasource=github-releases depName=v2fly/domain-list-community
-GEOSITE_VERSION="20261127060932"
+GEOSITE_VERSION="20261203122625"

@@ -38,6 +38,7 @@
     <string name="dashboard_speed">速度</string>
     <string name="disable">禁用</string>
     <string name="http_host">HTTP 主机</string>
+    <string name="http_method">HTTP 方法</string>
     <string name="version_x">版本 (%1$s)</string>
     <string name="reset">重置</string>
     <string name="theme">主题颜色</string>
@@ -240,6 +241,7 @@
     <string name="tailscale_open_auth_url_qr_code">显示认证链接二维码</string>
     <string name="tailscale_this_device">此设备</string>
     <string name="tailscale_logout">登出</string>
+    <string name="tailscale_reauthenticate">重新认证</string>
     <string name="tailscale_key_expiry">密钥过期</string>
     <string name="tailscale_exit_node">出口节点</string>
     <string name="tailscale_ping">Ping</string>
@@ -311,4 +313,7 @@
     <plurals name="taildrop_received_notification">
         <item quantity="other">收到 %1$d 个文件</item>
     </plurals>
+    <string name="terminal_copied_by_program">远程程序已复制</string>
+    <string name="terminal_paste_unsafe_title">粘贴此文本？</string>
+    <string name="terminal_paste_unsafe_message">包含换行或转义序列，可能会直接执行命令。</string>
 </resources>

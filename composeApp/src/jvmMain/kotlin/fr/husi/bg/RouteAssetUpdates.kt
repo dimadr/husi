@@ -77,7 +77,7 @@ internal fun migrateCustomRouteAssets(externalAssetsDir: PlatformFile, assetName
     val customGeoDir = routeCustomGeoDir(externalAssetsDir)
     var customDirCreated = false
     for (name in assetNames) {
-        runCatching {
+        val _ = runCatching {
             val source = geoDir.resolve(name)
             if (!source.isRegularFile()) {
                 return@runCatching
@@ -340,7 +340,7 @@ internal class CustomAssetUpdater(
 
         try {
             updateProgress(35f)
-            for ((index, update) in updates.withIndex()) {
+            for ([index, update] in updates.withIndex()) {
                 update as UpdateInfo.Custom
                 val cacheFile = cacheDir.resolve("custom_asset_$index.tmp")
                 cacheFile.parent()?.createDirectories()
@@ -362,7 +362,7 @@ internal class CustomAssetUpdater(
             updateProgress(15f)
         } finally {
             for (file in cacheFiles) {
-                file.runCatching {
+                val _ = file.runCatching {
                     delete()
                 }
             }
@@ -440,7 +440,7 @@ internal class GithubAssetUpdater(
             }
         } finally {
             for (file in cacheFiles) {
-                file.runCatching {
+                val _ = file.runCatching {
                     delete()
                 }
             }
@@ -503,7 +503,7 @@ internal class GithubReleaseZipUpdater(
             versionFiles.forEach { it.writeText(tag) }
             updateProgress(5f)
         } finally {
-            cacheFile.runCatching {
+            val _ = cacheFile.runCatching {
                 delete()
             }
         }

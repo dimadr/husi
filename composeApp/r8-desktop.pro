@@ -16,19 +16,31 @@
 -keep class * extends androidx.room.RoomDatabase { <init>(); }
 
 # A class declaring a native method is a JNI boundary, and the native side
-# resolves that class's other members by name. Those members have no caller
-# on the Java side, so the shrinker deletes them and the native side's lookup
-# fails. Nucleus's Linux theme observer thread calls this method by name out
-# of libnucleus_linux_theme.so:
-#   dev.nucleusframework.darkmodedetector.linux.NativeLinuxBridge
-#   .onThemeChanged(Z)V
-# A packaged build that drops it never learns that the desktop switched to
-# dark mode. This rule replaces the earlier, narrower one that only kept
-# androidx.sqlite.driver.bundled.** { native <methods>; }.
+# resolves that class's other members and nested callback interfaces by name
+# (e.g., NativeLinuxBridge.onThemeChanged(Z)V,
+# MacNativeBridge$ThemeChangeCallback.onThemeChanged(I)V,
+# LinuxNativeBridge$ClickCallback.onClick(II)V). Those members have no caller
+# on the Java side, so the shrinker deletes them and JNI_OnLoad or native
+# upcalls fail with NoSuchMethodError. This rule replaces the earlier, narrower
+# one that only kept androidx.sqlite.driver.bundled.** { native <methods>; }.
 -if class * {
     native <methods>;
 }
 -keep class <1> {
+    *;
+}
+-if class * {
+    native <methods>;
+}
+-keep class <1>$* {
+    *;
+}
+
+# Nucleus 3.0's native libraries look up JniExceptionReporter.report(Throwable)
+# by name via JNI (nucleus_jni_clear_exception) to log pending Kotlin exceptions
+# cleared on the native side. It declares no native methods and has no Kotlin
+# callers, so the rules above do not cover it.
+-keep class dev.nucleusframework.core.runtime.JniExceptionReporter {
     *;
 }
 
@@ -93,7 +105,7 @@
 # Every other optimization pass stays on.
 -optimizations !method/specialization/*,!method/generalization/*,!field/specialization/*,!field/generalization/*
 
-# Nucleus talks to the Linux desktop (tray, notifications, dark mode) over DBus,
+# Nucleus talks to the Linux desktop (notifications, dark mode) over DBus,
 # and dbus-java finds its transport through ServiceLoader, so the shrinker sees
 # no caller and deletes org.freedesktop.dbus.transport.** wholesale:
 #   ServiceConfigurationError: Provider
@@ -113,4 +125,14 @@
     void removeGenericSigHandler(...);
     void removeSigHandler(...);
 }
+
+# BouncyCastleProvider discovers algorithm $Mappings classes and JCA/JCE service
+# implementations by class name via reflection (ClassUtil.loadClass / Provider.Service),
+# and BCJSSE loads session/trust-manager adapters reflectively. Without these rules,
+# the shrinker strips them and TLS setup fails with:
+#   unable to create JcaTlsCrypto: no such algorithm: SHA-512 for provider BC
+-keep class org.bouncycastle.jcajce.provider.** { *; }
+-keep class org.bouncycastle.jce.provider.** { *; }
+-keep class org.bouncycastle.pqc.jcajce.provider.** { *; }
+-keep class org.bouncycastle.jsse.** { *; }
 

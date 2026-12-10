@@ -12,7 +12,6 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any">
   <link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="preload" href="browser.js" as="script" crossorigin="anonymous">
   <link rel="preload" href="husi.js" as="script" crossorigin="anonymous">
   <link rel="preload" href="ghostty-vt.wasm" as="fetch" type="application/wasm" crossorigin="anonymous">
   <!-- webpack-wasm-preloads -->
@@ -20,10 +19,6 @@
   <style>
     :root {
       color-scheme: light dark;
-      --safe-area-inset-top: env(safe-area-inset-top, 0px);
-      --safe-area-inset-right: env(safe-area-inset-right, 0px);
-      --safe-area-inset-bottom: env(safe-area-inset-bottom, 0px);
-      --safe-area-inset-left: env(safe-area-inset-left, 0px);
       --loading-surface: #fef7ff;
       --m3e-sys-color-primary-container: #eaddff;
       --m3e-sys-color-on-primary-container: #4f378b;
@@ -57,7 +52,6 @@
       #loading { background: Canvas; }
     }
   </style>
-  <script src="browser.js" defer crossorigin="anonymous"></script>
   <script src="husi.js" defer crossorigin="anonymous"></script>
 </head>
 <body>

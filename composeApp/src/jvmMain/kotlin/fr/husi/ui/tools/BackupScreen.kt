@@ -24,12 +24,15 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TextButton
@@ -50,8 +53,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -60,10 +61,13 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import fr.husi.compose.AgeRecipientTextField
+import fr.husi.compose.AgeSecretKeyTextField
 import fr.husi.compose.BoxedVerticalScrollbar
 import fr.husi.compose.CapsuleTopBar
 import fr.husi.compose.SimpleIconButton
 import fr.husi.compose.TextButton
+import fr.husi.compose.rememberAgeRecipientFieldState
 import fr.husi.compose.material3.Button
 import fr.husi.compose.material3.Checkbox
 import fr.husi.compose.material3.Icon
@@ -89,10 +93,6 @@ import fr.husi.resources.backup_age_armor
 import fr.husi.resources.backup_age_decrypt_failed
 import fr.husi.resources.backup_age_identity_invalid
 import fr.husi.resources.backup_age_no_matching_identity
-import fr.husi.resources.backup_age_private_key
-import fr.husi.resources.backup_age_recipient
-import fr.husi.resources.backup_age_recipient_invalid
-import fr.husi.resources.backup_age_recipient_optional
 import fr.husi.resources.backup_age_restore_title
 import fr.husi.resources.backup_groups_and_configurations
 import fr.husi.resources.backup_import
@@ -104,16 +104,12 @@ import fr.husi.resources.cancel
 import fr.husi.resources.delete
 import fr.husi.resources.error
 import fr.husi.resources.error_title
-import fr.husi.resources.hide
 import fr.husi.resources.ok
 import fr.husi.resources.password
 import fr.husi.resources.question_mark
 import fr.husi.resources.settings
 import fr.husi.resources.share
-import fr.husi.resources.show
 import fr.husi.resources.username
-import fr.husi.resources.visibility
-import fr.husi.resources.visibility_off
 import fr.husi.resources.webdav
 import fr.husi.resources.webdav_configure
 import fr.husi.resources.webdav_delete
@@ -134,7 +130,6 @@ import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.dialogs.compose.rememberFileSaverLauncher
 import io.github.vinceglb.filekit.readBytes
 import io.github.vinceglb.filekit.write
-import io.github.xchacha20_poly1305.yan.Age
 import io.github.xchacha20_poly1305.yan.KeyFormatException
 import io.github.xchacha20_poly1305.yan.NoMatchingIdentityException
 import kotlinx.coroutines.CancellationException
@@ -533,47 +528,23 @@ private fun BackupEncryptionDialog(
     onConfirm: (BackupEncryption?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var recipient by remember { mutableStateOf("") }
+    val recipientState = rememberAgeRecipientFieldState()
     var armor by remember { mutableStateOf(false) }
-    var invalidRecipient by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(title)) },
         confirmButton = {
             TextButton(stringResource(Res.string.ok)) {
-                val encryption = try {
-                    if (recipient.isBlank()) null else BackupEncryption(Age.parseRecipient(recipient.trim()), armor)
-                } catch (_: KeyFormatException) {
-                    invalidRecipient = true
-                    return@TextButton
+                recipientState.resolveOrMarkInvalid { recipient ->
+                    onConfirm(recipient?.let { BackupEncryption(it, armor) })
                 }
-                onConfirm(encryption)
             }
         },
         dismissButton = { TextButton(stringResource(Res.string.cancel), onDismiss) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = recipient,
-                    onValueChange = {
-                        recipient = it
-                        invalidRecipient = false
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(Res.string.backup_age_recipient)) },
-                    supportingText = {
-                        val message = if (invalidRecipient) {
-                            Res.string.backup_age_recipient_invalid
-                        } else {
-                            Res.string.backup_age_recipient_optional
-                        }
-                        Text(stringResource(message))
-                    },
-                    isError = invalidRecipient,
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
-                )
-                val armorEnabled = recipient.isNotBlank()
+                AgeRecipientTextField(state = recipientState)
+                val armorEnabled = recipientState.isNotBlank
                 Row(
                     modifier = Modifier.fillMaxWidth().toggleable(
                         value = armor && armorEnabled,
@@ -598,22 +569,25 @@ private fun BackupDecryptionDialog(
     onDismiss: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    var identity by remember { mutableStateOf("") }
+    val identityState = rememberTextFieldState()
     var error by remember { mutableStateOf<StringResource?>(null) }
     var decrypting by remember { mutableStateOf(false) }
+    LaunchedEffect(identityState.text.toString()) {
+        error = null
+    }
     AlertDialog(
         onDismissRequest = { if (!decrypting) onDismiss() },
         title = { Text(stringResource(Res.string.backup_age_restore_title)) },
         confirmButton = {
             TextButton(
-                enabled = identity.isNotBlank() && !decrypting,
+                enabled = identityState.text.isNotBlank() && !decrypting,
                 onClick = {
                     decrypting = true
                     error = null
                     scope.launch {
                         try {
-                            onDecrypt(identity)
-                            identity = ""
+                            onDecrypt(identityState.text.toString())
+                            identityState.setTextAndPlaceCursorAtEnd("")
                         } catch (e: CancellationException) {
                             throw e
                         } catch (_: KeyFormatException) {
@@ -637,46 +611,12 @@ private fun BackupDecryptionDialog(
             }
         },
         text = {
-            BackupIdentityField(
-                identity = identity,
-                onIdentityChange = {
-                    identity = it
-                    error = null
-                },
+            AgeSecretKeyTextField(
+                state = identityState,
                 error = error,
                 enabled = !decrypting,
             )
         },
-    )
-}
-
-@Composable
-private fun BackupIdentityField(
-    identity: String,
-    onIdentityChange: (String) -> Unit,
-    error: StringResource? = null,
-    enabled: Boolean = true,
-) {
-    var identityVisible by remember { mutableStateOf(false) }
-    OutlinedTextField(
-        value = identity,
-        onValueChange = onIdentityChange,
-        modifier = Modifier.fillMaxWidth(),
-        label = { Text(stringResource(Res.string.backup_age_private_key)) },
-        supportingText = error?.let { { Text(stringResource(it)) } },
-        isError = error != null,
-        enabled = enabled,
-        maxLines = 4,
-        visualTransformation = if (identityVisible) VisualTransformation.None else PasswordVisualTransformation(),
-        trailingIcon = {
-            SimpleIconButton(
-                imageVector = vectorResource(if (identityVisible) Res.drawable.visibility_off else Res.drawable.visibility),
-                contentDescription = stringResource(if (identityVisible) Res.string.hide else Res.string.show),
-                enabled = enabled,
-                onClick = { identityVisible = !identityVisible },
-            )
-        },
-        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password),
     )
 }
 
@@ -800,12 +740,18 @@ private fun WebDAVConfigDialog(
 ) {
     var url by rememberSaveable { mutableStateOf(initial.url) }
     var username by rememberSaveable { mutableStateOf(initial.username) }
-    var password by rememberSaveable { mutableStateOf(initial.password) }
+    val passwordState = rememberTextFieldState(initialText = initial.password)
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
             TextButton(stringResource(Res.string.ok)) {
-                onConfirm(WebDAVConfig(url = url, username = username, password = password))
+                onConfirm(
+                    WebDAVConfig(
+                        url = url,
+                        username = username,
+                        password = passwordState.text.toString(),
+                    ),
+                )
             }
         },
         dismissButton = {
@@ -836,12 +782,9 @@ private fun WebDAVConfigDialog(
                     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
+                OutlinedSecureTextField(
+                    state = passwordState,
                     label = { Text(stringResource(Res.string.password)) },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     modifier = Modifier.fillMaxWidth(),
                 )

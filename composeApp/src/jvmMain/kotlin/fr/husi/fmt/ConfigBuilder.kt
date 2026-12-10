@@ -63,6 +63,7 @@ import fr.husi.fmt.openconnect.buildSingBoxEndpointOpenConnectBean
 import fr.husi.fmt.openvpn.OpenVPNBean
 import fr.husi.fmt.openvpn.buildSingBoxEndpointOpenVPNBean
 import fr.husi.fmt.shadowquic.ShadowQUICBean
+import fr.husi.fmt.shadowquic.parseSunnyQUICExtraPaths
 import fr.husi.fmt.shadowsocks.ShadowsocksBean
 import fr.husi.fmt.shadowsocks.buildSingBoxOutboundShadowsocksBean
 import fr.husi.fmt.shadowtls.ShadowTLSBean
@@ -100,6 +101,7 @@ import fr.husi.ktx.mkPort
 import fr.husi.ktx.readText
 import fr.husi.ktx.serverAddressDomainStrategy
 import fr.husi.ktx.showToast
+import fr.husi.ktx.splitAddress
 import fr.husi.ktx.toJsonElementKxs
 import fr.husi.ktx.toJsonMapKxs
 import fr.husi.logLevelString
@@ -220,7 +222,7 @@ private class PreResolveDomains(
 
     fun rules(): List<JSONMap> = domainsByGroup.entries
         .sortedBy { it.key === defaultGroup }
-        .flatMap { (group, domains) ->
+        .flatMap { [group, domains] ->
             group.routeRules { domain = domains.toMutableList() }
         }
 }
@@ -364,7 +366,7 @@ suspend fun buildConfig(
                 containers.putIfAbsent(container.key, container)
             }
             chain.links.forEach(::addLink)
-            for ((proxySet, members) in chain.proxySetMembers) {
+            for ([proxySet, members] in chain.proxySetMembers) {
                 val mergedMembers = proxySetMembers.getOrPut(proxySet) { mutableListOf() }
                 for (member in members) {
                     if (mergedMembers.none { it.key == member.key }) {
@@ -572,8 +574,8 @@ suspend fun buildConfig(
         }
 
         if (bean is ShadowQUICBean && bean.subProtocol == ShadowQUICBean.SUB_PROTOCOL_SUNNY_QUIC) {
-            for (path in bean.extraPaths.lines()) {
-                val address = path.substringBeforeLast(":", "").blankAsNull() ?: continue
+            for (path in parseSunnyQUICExtraPaths(bean.extraPaths)) {
+                val address = splitAddress(path.addr)?.host?.blankAsNull() ?: continue
                 if (!address.isIpAddress()) {
                     preResolveDomains.add(address, dnsGroup)
                 }
@@ -1151,7 +1153,7 @@ suspend fun buildConfig(
         // build outbounds
         rootTagMap[proxy.id] = buildChain(0, proxy)
         // build outbounds from route item
-        extraProxies.forEach { (key, p) ->
+        extraProxies.forEach { [key, p] ->
             rootTagMap[key] = buildChain(key, p)
         }
 
@@ -1250,7 +1252,7 @@ suspend fun buildConfig(
                 }
                 if (rule.networkInterfaceAddress.isNotEmpty()) {
                     network_interface_address = rule.networkInterfaceAddress
-                        .mapValuesTo(mutableMapOf()) { (_, addresses) ->
+                        .mapValuesTo(mutableMapOf()) { [_, addresses] ->
                             addresses.listByLineOrComma().toMutableList()
                         }
                 }
@@ -1581,7 +1583,7 @@ suspend fun buildConfig(
             }
         }
 
-        remoteDNSGroup.serverTags.zip(remoteDns).forEach { (tag, link) ->
+        remoteDNSGroup.serverTags.zip(remoteDns).forEach { [tag, link] ->
             dns!!.servers!!.add(
                 buildDNSServer(
                     link,
@@ -1594,7 +1596,7 @@ suspend fun buildConfig(
             )
         }
 
-        directDNSGroup.serverTags.zip(directDNS).forEach { (tag, link) ->
+        directDNSGroup.serverTags.zip(directDNS).forEach { [tag, link] ->
             dns!!.servers!!.add(
                 buildDNSServer(
                     link,
@@ -1607,7 +1609,7 @@ suspend fun buildConfig(
             )
         }
 
-        preResolveDomains.dedicatedServers.forEach { (link, group) ->
+        preResolveDomains.dedicatedServers.forEach { [link, group] ->
             dns!!.servers!!.add(
                 buildDNSServer(
                     link,
@@ -1702,7 +1704,7 @@ suspend fun buildConfig(
 
             // VPN with server-push DNS
             // What if a endpoint on demand while using this DNS? This may be a bug, change it until user noticing it.
-            for ((endpointTag, dnsType) in vpnWithPushDNS) {
+            for ([endpointTag, dnsType] in vpnWithPushDNS) {
                 val dnsTag = "dns-${endpointTag}"
                 val server = when (dnsType) {
                     SingBoxOptions.DNS_TYPE_OPENCONNECT -> {
@@ -1784,7 +1786,7 @@ suspend fun buildConfig(
         }
 
         // mapping for plugin
-        for ((serverInfo, inboundTags) in mappingOverride) {
+        for ([serverInfo, inboundTags] in mappingOverride) {
             route!!.rules!!.add(
                 0,
                 Rule_Default().apply {

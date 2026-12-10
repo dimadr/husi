@@ -21,7 +21,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExpandedFullScreenSearchBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -29,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SearchBarValue
+import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberSearchBarState
@@ -490,7 +490,7 @@ fun ConfigurationScreen(
                                     shape = MenuDefaults.standaloneGroupShape,
                                 ) {
                                     DropdownMenuActions(
-                                        manualProfileEntries.map { (title, type) ->
+                                        manualProfileEntries.map { [title, type] ->
                                             DropdownMenuAction(text = stringResource(title)) {
                                                 openProfileEditor(type)
                                             }
@@ -612,7 +612,7 @@ fun ConfigurationScreen(
                                         stringResource(Res.string.group_order_by_delay),
                                     )
                                     orders.forEachIndexed { i, option ->
-                                        DropdownMenuItem(
+                                        SelectableDropdownMenuItem(
                                             selected = currentOrder == i,
                                             onClick = {
                                                 showOrderMenu = false
@@ -920,7 +920,7 @@ private fun ConfigurationDialogs(
 
                         testState.latestResult?.let { result ->
                             val profile = result.profile
-                            val (statusText, statusColor) = when (val testResult = result.result) {
+                            val [statusText, statusColor] = when (val testResult = result.result) {
                                 is TestResult.Success -> {
                                     "${testResult.ping}ms" to colorForUrlTestDelay(testResult.ping)
                                 }

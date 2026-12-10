@@ -49,6 +49,7 @@
     <string name="protocol">Protocol</string>
     <string name="network">Network</string>
     <string name="http_host">HTTP Host</string>
+    <string name="http_method">HTTP Method</string>
     <string name="proxy">Proxy</string>
     <string name="direct">Direct</string>
     <string name="dashboard_speed">Speed</string>
@@ -248,6 +249,7 @@
     <string name="tailscale_open_auth_url_qr_code">Show Auth URL QR Code</string>
     <string name="tailscale_this_device">This Device</string>
     <string name="tailscale_logout">Log out</string>
+    <string name="tailscale_reauthenticate">Reauthenticate</string>
     <string name="tailscale_key_expiry">Key Expiry</string>
     <string name="tailscale_os" translatable="false">OS</string>
     <string name="tailscale_exit_node">Exit Node</string>
@@ -326,4 +328,7 @@
         <item quantity="one">Received %1$d file</item>
         <item quantity="other">Received %1$d files</item>
     </plurals>
+    <string name="terminal_copied_by_program">Copied by remote program</string>
+    <string name="terminal_paste_unsafe_title">Paste text?</string>
+    <string name="terminal_paste_unsafe_message">Contains line breaks or escape sequences that may execute commands.</string>
 </resources>

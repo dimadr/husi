@@ -198,7 +198,7 @@ private fun LazyListScope.rulesList(
         }
     }
     // Rules can be numerous; keep each rule as a separate lazy item.
-    for ((index, rule) in visible.withIndex()) {
+    for ([index, rule] in visible.withIndex()) {
         item(key = "rule-$index") {
             val summary: @Composable () -> Unit = {
                 Column {
@@ -226,9 +226,6 @@ private fun LazyListScope.rulesList(
             ) {
                 ListItem(
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    headlineContent = {
-                        Text(rule.payload.ifBlank { rule.type })
-                    },
                     supportingContent = summary,
                     trailingContent = if (rule.toggleable) {
                         {
@@ -250,7 +247,9 @@ private fun LazyListScope.rulesList(
                     } else {
                         null
                     },
-                )
+                ) {
+                    Text(rule.payload.ifBlank { rule.type })
+                }
             }
         }
     }

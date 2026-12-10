@@ -17,7 +17,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      LOCAL_RELEASE_SIZE: '41462619'
+      LOCAL_RELEASE_SIZE: '51129098'
+      HUSI_UPSTREAM_SHA: 3170590d2cd98977a7caae3facfe322a204bfcc5
     steps:
       - name: Checkout source code
         uses: actions/checkout@v7
@@ -36,15 +37,15 @@ jobs:
           build-cache-name: android-mieru-integrated
       - name: Verify Mieru source version
         run: |
-          git fetch --no-tags --depth=1 origin dev
-          dev_sha="$(git rev-parse FETCH_HEAD)"
-          git diff --quiet "$dev_sha" -- husi.properties
+          git fetch --no-tags --depth=1 origin "$HUSI_UPSTREAM_SHA"
+          test "$(git rev-parse FETCH_HEAD)" = "$HUSI_UPSTREAM_SHA"
+          git diff --quiet "$HUSI_UPSTREAM_SHA" -- husi.properties
           source husi.properties
           [[ "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-].*)?$ ]]
           [[ "$VERSION_CODE" =~ ^[0-9]+$ ]]
           [[ "$MIERU_VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]]
           [[ "$MIERU_VERSION" =~ ^[0-9]+$ ]]
-          expected_sha="$(git ls-tree --format='%(objectname)' "$dev_sha" plugin/mieru/src/main/go/mieru)"
+          expected_sha="$(git ls-tree --format='%(objectname)' "$HUSI_UPSTREAM_SHA" plugin/mieru/src/main/go/mieru)"
           feature_sha="$(git ls-tree --format='%(objectname)' HEAD plugin/mieru/src/main/go/mieru)"
           actual_sha="$(git -C plugin/mieru/src/main/go/mieru rev-parse HEAD)"
           test "$feature_sha" = "$expected_sha"
@@ -54,7 +55,6 @@ jobs:
             "refs/tags/v${mieru_source_version}:refs/tags/v${mieru_source_version}"
           test "$(git -C plugin/mieru/src/main/go/mieru describe --tags --exact-match)" = "v${mieru_source_version}"
           {
-            echo "HUSI_DEV_SHA=$dev_sha"
             echo "HUSI_VERSION_NAME=$VERSION_NAME"
             echo "HUSI_VERSION_CODE=$VERSION_CODE"
             echo "MIERU_SOURCE_VERSION=$mieru_source_version"
@@ -70,9 +70,40 @@ jobs:
       - name: Prepare assets
         if: steps.cache-assets.outputs.cache-hit != 'true'
         run: make assets
-      - name: Build Android libcore
-        run: make libcore_android
-      - name: Build optimized unsigned ARM64 Release APK with embedded Mieru
+      - name: Build Android ARM64 libcore
+        env:
+          GOMOBILE_ANDROID_TARGET: android/arm64
+        run: |
+          make libcore_android
+          test "$(unzip -Z1 composeApp/libs/libcore.aar | grep '^jni/.*libgojni[.]so$')" = jni/arm64-v8a/libgojni.so
+      - name: Run targeted regression tests
+        env:
+          BUILD_PLUGIN: none
+        run: |
+          ./gradlew --console=plain :composeApp:desktopTest \
+            --tests 'fr.husi.fmt.mieru.*' --tests 'fr.husi.core.WireCoreClientTest' \
+            --tests 'fr.husi.fmt.ConfigBuilderTest' --tests 'fr.husi.fmt.hysteria.HysteriaFmtTest' \
+            --tests 'fr.husi.database.Room3CompatibilityTest' --tests 'fr.husi.net.*' \
+            --tests 'fr.husi.fmt.plugin.CustomPluginFmtTest' --tests 'fr.husi.ui.profile.CustomPluginSettingsViewModelTest'
+      - name: Build embedded Hysteria 2 ARM64
+        run: |
+          set -euo pipefail
+          source husi.properties
+          version="${HYSTERIA2_VERSION_NAME%-*}"
+          output="$PWD/composeApp/executableSo/arm64-v8a/libhysteria2.so"
+          mkdir -p "$(dirname "$output")"
+          cd plugin/hysteria2/src/main/go/hysteria2
+          commit="$(git rev-parse HEAD)"
+          git fetch --depth=1 origin "refs/tags/app/v$version"
+          test "$(git rev-parse FETCH_HEAD^{commit})" = "$commit"
+          module="$(awk '$1 == "module" {print $2; exit}' app/go.mod)"
+          export CC="$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang"
+          export GOOS=android GOARCH=arm64 CGO_ENABLED=1
+          go build -trimpath -buildvcs=false \
+            -ldflags "-s -w -checklinkname=0 -buildid= -X $module/cmd.appVersion=v$version -X $module/cmd.appCommit=$commit -X $module/cmd.appPlatform=android -X $module/cmd.appArch=arm64" \
+            -o "$output" ./app
+          LC_ALL=C strings "$output" | awk -v version="v$version" '$0 == version {found=1} END {exit !found}'
+      - name: Build optimized unsigned ARM64 Release APK with embedded Mieru and Hysteria 2
         id: release
         run: |
           set -euo pipefail
@@ -80,7 +111,11 @@ jobs:
           for task in minifyFossReleaseWithR8 optimizeFossReleaseResources; do
             grep -Ex "> Task :androidApp:$task( (FROM-CACHE|UP-TO-DATE))?" "$RUNNER_TEMP/mieru-release-build.log"
           done
-          test -s androidApp/build/outputs/mapping/fossRelease/mapping.txt
+          mapping=androidApp/build/outputs/mapping/fossRelease/mapping.txt
+          test -s "$mapping"
+          for provider in org.bouncycastle.jce.provider.BouncyCastleProvider org.bouncycastle.jsse.provider.BouncyCastleJsseProvider; do
+            grep -Fx "$provider -> $provider:" "$mapping"
+          done
       - name: Verify and stage the single unsigned Release APK
         run: |
           set -euo pipefail
@@ -107,7 +142,12 @@ jobs:
               names = archive.namelist()
               assert len(names) == len(set(names)), "Duplicate ZIP entries"
               assert names.count("AndroidManifest.xml") == 1, "Missing manifest"
-              assert names.count("lib/arm64-v8a/libmieru.so") == 1, "Missing Mieru"
+              for lib in ("libmieru.so", "libhysteria2.so", "libgojni.so"):
+                  assert names.count("lib/arm64-v8a/" + lib) == 1, f"Missing {lib}"
+              for lib in ("libjuicity.so", "libshadowquic.so", "libnaive.so"):
+                  assert "lib/arm64-v8a/" + lib not in names, f"Unexpected {lib}"
+              assert b"3.40.0" in archive.read("lib/arm64-v8a/libmieru.so")
+              assert b"v2.14.0\0android\0" in archive.read("lib/arm64-v8a/libhysteria2.so")
               assert all(not n.startswith("lib/") or n.startswith("lib/arm64-v8a/") for n in names), "Unexpected ABI"
               assert not any(n.upper().startswith("META-INF/") and n.upper().endswith((".SF", ".RSA", ".DSA", ".EC", "MANIFEST.MF")) for n in names), "JAR signing material"
               with open(sys.argv[1], "rb") as apk_file:
@@ -144,7 +184,7 @@ jobs:
             printf 'Variant: fossRelease\nPackage: fr.husi.mieru\nVersion: %s / %s\nABI: arm64-v8a\n' "$HUSI_VERSION_NAME" "$HUSI_VERSION_CODE"
             printf 'APK: %s\nAPK bytes: %s\nAPK MiB: %s\nLocal reference bytes: %s\nDifference bytes: %s\n' "$staged" "$bytes" "$mib" "$LOCAL_RELEASE_SIZE" "$difference"
             printf 'APK SHA256: %s\nMieru SHA256: %s\nSigning status: UNSIGNED\n' "$apk_sha" "$mieru_sha"
-            printf 'Mieru version: %s\nMieru submodule: %s\nUpstream dev: %s\n' "$MIERU_SOURCE_VERSION" "$MIERU_SUBMODULE_SHA" "$HUSI_DEV_SHA"
+            printf 'Mieru version: %s\nMieru submodule: %s\nUpstream release: %s\n' "$MIERU_SOURCE_VERSION" "$MIERU_SUBMODULE_SHA" "$HUSI_UPSTREAM_SHA"
             printf 'R8: minifyFossReleaseWithR8\nResource shrinking: optimizeFossReleaseResources\n'
           } | tee artifact/verification.txt
           cat artifact/verification.txt >> "$GITHUB_STEP_SUMMARY"

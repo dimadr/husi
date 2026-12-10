@@ -3,8 +3,8 @@ import com.codingfeline.buildkonfig.compiler.FieldSpec.Type.INT
 import com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.gradle.jvm.tasks.Jar
+import org.jetbrains.kotlin.gradle.ExperimentalJsTestDsl
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
-import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
@@ -123,8 +123,6 @@ data class DesktopTarget(
     val arch: DesktopArch,
 ) {
     val id: String = "${platform.id}/${arch.id}"
-    val composeDependencyNotation: String =
-        "org.jetbrains.compose.desktop:desktop-jvm-${platform.composeDependencyId}-${arch.composeDependencyId}"
     val nativeKeepPrefixes: Set<String> =
         platform.nativeNames
             .flatMap { platformName ->
@@ -135,10 +133,6 @@ data class DesktopTarget(
     val jnaNativeKeepPrefixes: Set<String> =
         setOf(
             "com/sun/jna/${platform.jnaName}-${arch.jnaName}/",
-        )
-    val composeTrayNativeKeepPrefixes: Set<String> =
-        setOf(
-            "composetray/native/${platform.jnaName}-${arch.nucleusName}/",
         )
     val nucleusNativeKeepPrefixes: Set<String> =
         setOf(
@@ -156,6 +150,9 @@ data class DesktopTarget(
             add("lib$baseName.so.sha256")
             add("lib$baseName.dylib")
             add("lib$baseName.dylib.sha256")
+            if (platform == DesktopPlatform.Windows) {
+                add("icudtl.dat")
+            }
         }
 
     override fun toString(): String = id
@@ -219,8 +216,8 @@ val requestedDesktopTarget =
     } else {
         null
     }
-val desktopTarget = requestedDesktopTarget ?: resolveHostDesktopTarget()
-val composeDesktopVersion = libs.versions.composeMultiplatform.get()
+val hostDesktopTarget = resolveHostDesktopTarget()
+val desktopTarget = requestedDesktopTarget ?: hostDesktopTarget
 
 val libcoreAarFile = layout.projectDirectory.file("libs/libcore.aar").asFile
 val checkLibcoreAar = tasks.register("checkLibcoreAar") {
@@ -290,6 +287,14 @@ val collectDesktopLibraryProguardRules =
         outputFile.set(layout.buildDirectory.file("compose/proguard/library-rules.pro"))
     }
 
+val extractTargetSkikoNatives =
+    tasks.register<ExtractSkikoNativesTask>("extractTargetSkikoNatives") {
+        description = "Extracts Skiko native binaries for the requested desktop target."
+        runtimeClasspath.from(configurations.named("desktopRuntimeClasspath"))
+        keepEntries.set(desktopTarget.skikoNativeKeepEntries)
+        outputDir.set(layout.buildDirectory.dir("compose/skiko-natives/${desktopTarget.id}"))
+    }
+
 buildkonfig {
     packageName = "fr.husi"
     exposeObjectWithName = "BuildConfig"
@@ -347,7 +352,7 @@ val ghosttyWasm = configurations.create("ghosttyWasm") {
 dependencies {
     add(
         ghosttyWasm.name,
-        "io.github.xchacha20-poly1305:libghostty-wasm-js:${libs.versions.libghostty.get()}:ghostty-vt@wasm",
+        "io.github.xchacha20-poly1305:libghostty:${libs.versions.libghostty.get()}:ghostty-vt@wasm",
     )
 }
 
@@ -363,6 +368,7 @@ val prepareWebResources = tasks.register<Sync>("prepareWebResources") {
 kotlin {
     compilerOptions {
         freeCompilerArgs.add("-Xexpect-actual-classes")
+        freeCompilerArgs.add("-Xname-based-destructuring=complete")
         optIn.add("androidx.compose.material3.ExperimentalMaterial3Api")
         optIn.add("androidx.compose.material3.ExperimentalMaterial3ExpressiveApi")
     }
@@ -389,10 +395,20 @@ kotlin {
 
     jvm("desktop")
 
-    @OptIn(ExperimentalWasmDsl::class)
+    @OptIn(ExperimentalJsTestDsl::class)
     wasmJs {
+        compilerOptions {
+            freeCompilerArgs.add("-Xwasm-use-new-exception-proposal")
+        }
         browser {
-            commonWebpackConfig { outputFileName = "husi.js" }
+            test {
+                chromium()
+                firefox()
+                webkit()
+            }
+            commonWebpackConfig {
+                outputFileName = "husi.js"
+            }
         }
         binaries.executable()
     }
@@ -425,6 +441,7 @@ kotlin {
             dependencies {
                 implementation(project(":proto"))
                 implementation(libs.androidx.datastore.preferences.core)
+                implementation(libs.jetbrains.compose.ui)
                 implementation(libs.jetbrains.compose.foundation)
                 implementation(libs.jetbrains.compose.material3)
                 implementation(libs.jetbrains.compose.material3.adaptive.navigation.suite)
@@ -459,6 +476,7 @@ kotlin {
                 implementation(libs.ini4j)
                 implementation(libs.okio)
                 implementation(libs.bcprov)
+                implementation(libs.bctls)
                 implementation(libs.filekit.dialogs.compose)
                 implementation(libs.zxing.core)
                 implementation(libs.kpuri)
@@ -477,7 +495,6 @@ kotlin {
                 )
 
                 implementation(libs.kotlinx.coroutines.android)
-                implementation(libs.bctls)
 
                 implementation(libs.androidx.appcompat)
                 implementation(libs.androidx.work.multiprocess)
@@ -526,15 +543,10 @@ kotlin {
                 resources.srcDir("src/desktopMain/windowsResources")
             }
             dependencies {
-                if (requestedDesktopTarget == null) {
-                    implementation(compose.desktop.currentOs)
-                } else {
-                    implementation("${desktopTarget.composeDependencyNotation}:$composeDesktopVersion")
-                }
                 implementation(libs.clikt)
                 implementation(libs.jna)
                 implementation(libs.kotlinx.coroutines.swing)
-                implementation(libs.nucleus.composetray)
+                implementation(libs.nucleus.tray)
                 implementation(libs.nucleus.core.runtime)
                 implementation(libs.nucleus.notification)
                 implementation(libs.nucleus.darkmode.detector)
@@ -688,7 +700,6 @@ tasks.matching { it.name == "packageReleaseUberJarForCurrentOS" }.configureEach 
 
         val nativeKeepPrefixes = desktopTarget.nativeKeepPrefixes
         val jnaNativeKeepPrefixes = desktopTarget.jnaNativeKeepPrefixes
-        val composeTrayNativeKeepPrefixes = desktopTarget.composeTrayNativeKeepPrefixes
         val nucleusNativeKeepPrefixes = desktopTarget.nucleusNativeKeepPrefixes
         val ghosttyNativePrefix = desktopTarget.ghosttyNativePrefix
         val ghosttyNativeKeepPrefix = desktopTarget.ghosttyNativeKeepPrefix
@@ -696,6 +707,12 @@ tasks.matching { it.name == "packageReleaseUberJarForCurrentOS" }.configureEach 
         val targetJar = layout.buildDirectory.file("compose/jars/$desktopArtifactBaseName.jar")
 
         outputs.file(targetJar)
+
+        // Compose's flattenReleaseJars strips skiko-awt-runtime-all to the host OS/arch.
+        // Re-inject the target platform's Skiko binaries when cross-building.
+        if (desktopTarget != hostDesktopTarget) {
+            from(extractTargetSkikoNatives)
+        }
 
         eachFile {
             val entryPath = path
@@ -718,14 +735,6 @@ tasks.matching { it.name == "packageReleaseUberJarForCurrentOS" }.configureEach 
             }
 
             if (
-                entryPath.startsWith("composetray/native/") &&
-                composeTrayNativeKeepPrefixes.none(entryPath::startsWith)
-            ) {
-                exclude()
-                return@eachFile
-            }
-
-            if (
                 entryPath.startsWith("nucleus/native/") &&
                 nucleusNativeKeepPrefixes.none(entryPath::startsWith)
             ) {
@@ -742,7 +751,10 @@ tasks.matching { it.name == "packageReleaseUberJarForCurrentOS" }.configureEach 
             }
 
             val fileName = entryPath.substringAfterLast('/')
-            if (fileName.contains("skiko-", ignoreCase = false) && fileName !in skikoNativeKeepEntries) {
+            if (
+                (fileName.contains("skiko-", ignoreCase = false) || fileName == "icudtl.dat") &&
+                fileName !in skikoNativeKeepEntries
+            ) {
                 exclude()
             }
         }
@@ -773,7 +785,7 @@ tasks.withType<Test>().configureEach {
 tasks.withType<AbstractCopyTask>().matching {
     it.name.startsWith("wasmJsBrowser") && it.name.endsWith("Distribution")
 }.configureEach {
-    exclude("index.template.html", "loading-indicator.js", "loading-indicator.css")
+    exclude("browser.js", "index.template.html", "loading-indicator.js", "loading-indicator.css")
 }
 
 val webZip = tasks.register<Zip>("webZip") {

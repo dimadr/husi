@@ -167,6 +167,7 @@
     <string name="subscription_type">订阅类型</string>
     <string name="age_identity">age 身份</string>
     <string name="age_identity_invalid">请输入有效的 age 私钥，每行一个。</string>
+    <string name="age_x25519_warning">旧版 X25519 密钥不具备后量子安全性，请尽快迁移。</string>
     <string name="force_resolve">强制解析</string>
     <string name="force_resolve_sum">更新时解析所有域名到 IP 地址. 如果可能, 主机与服务器名称指示值将被自动覆盖</string>
     <string name="deduplication_sum">更新时移除重复配置</string>
@@ -425,6 +426,8 @@
     <string name="mtu_discovery">路径最大传输单元发现</string>
     <string name="blackhole_detection">黑洞检测</string>
     <string name="extra_paths">额外传输路径</string>
+    <string name="extra_paths_hint">每行一条路径：host:port 或 bind-addr -&gt; host:port（bind-addr 可为 ip:port 或网卡名称）。</string>
+    <string name="extra_paths_invalid">第 %1$d 行路径格式无效：请使用 host:port 或 bind-addr -&gt; host:port。</string>
     <string name="extra_paths_max">最大额外传输路径数量</string>
     <string name="warn_hysteria_legacy">该配置 (Hysteria1) 已弃用。\n\n了解更多: https://v2.hysteria.network/zh/docs/misc/2-vs-1/</string>
     <string name="warn_insecure">该配置 (不安全) 能够被检测识别，传输的内容对审查者完全可见，并且无法抵抗中间人篡改通讯内容.</string>

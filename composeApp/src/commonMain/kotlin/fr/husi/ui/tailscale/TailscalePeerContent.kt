@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboard
 import fr.husi.compose.IconMaskColors
+import fr.husi.compose.IconMaskShapes
 import fr.husi.compose.MaskedIcon
 import fr.husi.compose.Preference
 import fr.husi.compose.SimpleIconButton
@@ -35,6 +36,7 @@ import fr.husi.resources.tailscale_last_seen
 import fr.husi.resources.tailscale_logout
 import fr.husi.resources.tailscale_magic_dns
 import fr.husi.resources.tailscale_os
+import fr.husi.resources.tailscale_reauthenticate
 import fr.husi.resources.tailscale_received
 import fr.husi.resources.tailscale_shared_in
 import fr.husi.resources.tailscale_ssh
@@ -42,6 +44,7 @@ import fr.husi.resources.tailscale_ssh_summary
 import fr.husi.resources.tailscale_transmitted
 import fr.husi.resources.terminal
 import fr.husi.resources.tools_network
+import fr.husi.resources.vpn_key
 import fr.husi.tailscale.TAILSCALE_STATE_RUNNING
 import fr.husi.tailscale.TailscaleEndpointState
 import fr.husi.tailscale.TailscalePeerState
@@ -56,6 +59,7 @@ internal fun LazyListScope.tailscalePeerContent(
     endpoint: TailscaleEndpointState,
     peer: TailscalePeerState,
     ping: TailscalePingState,
+    supportsReauthenticate: Boolean,
     canSSH: Boolean,
     canSend: Boolean,
     dragging: Boolean,
@@ -64,11 +68,13 @@ internal fun LazyListScope.tailscalePeerContent(
     onStopPing: () -> Unit,
     onSsh: () -> Unit,
     onSendFiles: () -> Unit,
+    onReauthenticate: () -> Unit,
     onLogout: () -> Unit,
     sendSessions: LazyListScope.() -> Unit = {},
 ) {
+    val isSelf = endpoint.selfPeer?.id == peer.id
     preferenceGroup(key = "identity") {
-        if (endpoint.selfPeer?.id == peer.id && endpoint.networkName.isNotEmpty()) {
+        if (isSelf && endpoint.networkName.isNotEmpty()) {
             Preference(
                 title = { Text(stringResource(Res.string.tools_network)) },
                 summary = { Text(endpoint.networkName) },
@@ -132,13 +138,15 @@ internal fun LazyListScope.tailscalePeerContent(
             }
         }
     }
-    item(key = "ping") {
-        PingCard(
-            ping = ping,
-            enabled = peer.tailscaleIps.isNotEmpty(),
-            onStart = onStartPing,
-            onStop = onStopPing,
-        )
+    if (!isSelf) {
+        item(key = "ping") {
+            PingCard(
+                ping = ping,
+                enabled = peer.tailscaleIps.isNotEmpty(),
+                onStart = onStartPing,
+                onStop = onStopPing,
+            )
+        }
     }
     if (canSSH) {
         preferenceGroup(key = "ssh") {
@@ -213,26 +221,28 @@ internal fun LazyListScope.tailscalePeerContent(
                 },
             )
         }
-        Preference(
-            title = { Text(stringResource(Res.string.tailscale_received)) },
-            summary = { Text(peer.receivedBytes.formatBytes()) },
-            icon = {
-                MaskedIcon(
-                    resource = Res.drawable.send,
-                    color = IconMaskColors.IconLightGreen,
-                )
-            },
-        )
-        Preference(
-            title = { Text(stringResource(Res.string.tailscale_transmitted)) },
-            summary = { Text(peer.transmittedBytes.formatBytes()) },
-            icon = {
-                MaskedIcon(
-                    resource = Res.drawable.send,
-                    color = IconMaskColors.IconLightBlue,
-                )
-            },
-        )
+        if (!isSelf) {
+            Preference(
+                title = { Text(stringResource(Res.string.tailscale_received)) },
+                summary = { Text(peer.receivedBytes.formatBytes()) },
+                icon = {
+                    MaskedIcon(
+                        resource = Res.drawable.send,
+                        color = IconMaskColors.IconLightGreen,
+                    )
+                },
+            )
+            Preference(
+                title = { Text(stringResource(Res.string.tailscale_transmitted)) },
+                summary = { Text(peer.transmittedBytes.formatBytes()) },
+                icon = {
+                    MaskedIcon(
+                        resource = Res.drawable.send,
+                        color = IconMaskColors.IconLightBlue,
+                    )
+                },
+            )
+        }
         peerBadgeSummary(peer)?.let { summary ->
             Preference(
                 title = { Text(stringResource(Res.string.details)) },
@@ -245,11 +255,23 @@ internal fun LazyListScope.tailscalePeerContent(
                 },
             )
         }
-        val canLogout =
-            endpoint.selfPeer?.id == peer.id &&
-                !endpoint.keyAuth &&
-                endpoint.backendState == TAILSCALE_STATE_RUNNING
-        if (canLogout) {
+        val interactiveAuth = isSelf
+            && !endpoint.keyAuth
+            && endpoint.backendState == TAILSCALE_STATE_RUNNING
+        if (interactiveAuth && supportsReauthenticate) {
+            Preference(
+                title = { Text(stringResource(Res.string.tailscale_reauthenticate)) },
+                icon = {
+                    MaskedIcon(
+                        resource = Res.drawable.vpn_key,
+                        color = IconMaskColors.IconLavender,
+                        shape = IconMaskShapes.credential(),
+                    )
+                },
+                onClick = onReauthenticate,
+            )
+        }
+        if (interactiveAuth) {
             Preference(
                 title = {
                     Text(

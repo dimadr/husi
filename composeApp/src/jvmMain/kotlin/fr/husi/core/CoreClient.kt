@@ -49,6 +49,7 @@ import fr.husi.proto.daemon.TailscaleCertificateRequest
 import fr.husi.proto.daemon.TailscaleLogoutRequest
 import fr.husi.proto.daemon.TailscalePingRequest
 import fr.husi.proto.daemon.TailscalePingResponse
+import fr.husi.proto.daemon.TailscaleReauthenticateRequest
 import fr.husi.proto.daemon.TailscaleSSHClientMessage
 import fr.husi.proto.daemon.TailscaleSSHServerMessage
 import fr.husi.proto.daemon.TailscaleStatusUpdate
@@ -84,6 +85,7 @@ import fr.husi.proto.v1.RootCertificateStore
 import fr.husi.proto.v1.RunTaskRequest
 import fr.husi.proto.v1.SchemaKind
 import fr.husi.proto.v1.SetStartAtBootRequest
+import fr.husi.proto.v1.SetSystemProxyRequest
 import fr.husi.proto.v1.StandaloneNetworkQualityTestRequest
 import fr.husi.proto.v1.StandaloneSTUNTestRequest
 import fr.husi.proto.v1.StandaloneURLTestRequest
@@ -94,7 +96,6 @@ import fr.husi.proto.v1.TakeOverServiceRequest
 import fr.husi.proto.v1.URLTestOptions
 import fr.husi.proto.v1.URLTestRequest
 import io.github.vinceglb.filekit.PlatformFile
-import io.github.vinceglb.filekit.name
 import io.grpc.health.v1.GrpcHealthClient
 import io.grpc.health.v1.HealthCheckRequest
 import io.grpc.health.v1.HealthCheckResponse.ServingStatus
@@ -157,6 +158,7 @@ interface CoreClient {
     /** [stableId] empty clears the exit node. */
     suspend fun setTailscaleExitNode(tag: String, stableId: String)
     suspend fun tailscaleLogout(tag: String)
+    suspend fun tailscaleReauthenticate(tag: String)
     suspend fun getTailscaleCertificate(
         tag: String,
         domain: String,
@@ -263,6 +265,7 @@ interface CoreClient {
     suspend fun stopService()
     suspend fun getClientMetadata(): GetClientMetadataResponse
     suspend fun setStartAtBoot(enabled: Boolean)
+    suspend fun setSystemProxy(request: SetSystemProxyRequest)
 
     suspend fun probe()
     suspend fun close()
@@ -377,7 +380,7 @@ class WireCoreClient internal constructor(
     ): Flow<Response> = flow {
         val call = rpc { channel().method() }
         coroutineScope {
-            val (outbound, inbound) = call.executeIn(this)
+            val [outbound, inbound] = call.executeIn(this)
             val sender = launch {
                 requests.collect {
                     outbound.send(it)
@@ -510,6 +513,13 @@ class WireCoreClient internal constructor(
 
     override suspend fun tailscaleLogout(tag: String) {
         unary({ started.TailscaleLogout() }, TailscaleLogoutRequest(endpointTag = tag))
+    }
+
+    override suspend fun tailscaleReauthenticate(tag: String) {
+        unary(
+            { started.TailscaleReauthenticate() },
+            TailscaleReauthenticateRequest(endpointTag = tag),
+        )
     }
 
     override suspend fun getTailscaleCertificate(
@@ -774,6 +784,10 @@ class WireCoreClient internal constructor(
 
     override suspend fun setStartAtBoot(enabled: Boolean) {
         unary({ daemon.SetStartAtBoot() }, SetStartAtBootRequest(enabled = enabled))
+    }
+
+    override suspend fun setSystemProxy(request: SetSystemProxyRequest) {
+        unary({ daemon.SetSystemProxy() }, request)
     }
 
     override suspend fun probe() {

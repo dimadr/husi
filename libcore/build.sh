@@ -337,7 +337,7 @@ desktop_ldflags="$common_ldflags -X main.version=${husi_version}"
 
 GOMOBILE_ANDROID_ARGS=(
     bind
-    -target=android
+    "-target=${GOMOBILE_ANDROID_TARGET:-android}"
     -androidapi
     "$ANDROID_MIN_API"
     -v
