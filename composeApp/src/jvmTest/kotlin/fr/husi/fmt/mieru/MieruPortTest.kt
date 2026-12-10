@@ -17,7 +17,9 @@ class MieruPortTest {
             "1-65535" to "1-65535",
         )
 
-        for ((input, expected) in cases) {
+        for (entry in cases.entries) {
+            val input = entry.key
+            val expected = entry.value
             assertEquals(expected, parseMieruPort(input).toString(), input)
             assertNull(validateMieruPort(input), input)
         }
