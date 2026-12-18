@@ -14,11 +14,32 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  go-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - uses: ./.github/actions/load-build-versions
+      - uses: actions/setup-go@v7
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: libcore/go.sum
+      - uses: ./.github/actions/setup-protoc
+      - name: Verify vendored schemas and generated Go bindings
+        run: |
+          make proto
+          git diff --exit-code
+      - name: Test libcore and Husi lint tools
+        run: make test_go
+      - name: Test Mieru
+        working-directory: plugin/mieru/src/main/go/mieru
+        run: go test -count=1 ./pkg/appctl/... ./pkg/protocol ./pkg/socks5
   build:
     runs-on: ubuntu-latest
     env:
-      LOCAL_RELEASE_SIZE: '51129098'
-      HUSI_UPSTREAM_SHA: 3170590d2cd98977a7caae3facfe322a204bfcc5
+      LOCAL_RELEASE_SIZE: '52861792'
+      HUSI_UPSTREAM_SHA: 75adf46ee551556f0fb74a05627b756d8baf80d0
     steps:
       - name: Checkout source code
         uses: actions/checkout@v7
@@ -27,6 +48,7 @@ jobs:
       - uses: ./.github/actions/load-build-versions
       - uses: ./.github/actions/setup-ndk
       - uses: ./.github/actions/setup-jbr
+      - uses: ./.github/actions/setup-kotlinc
       - uses: actions/setup-go@v7
         with:
           go-version: ${{ env.GO_VERSION }}
@@ -57,6 +79,7 @@ jobs:
           {
             echo "HUSI_VERSION_NAME=$VERSION_NAME"
             echo "HUSI_VERSION_CODE=$VERSION_CODE"
+            echo "HYSTERIA_SOURCE_VERSION=${HYSTERIA2_VERSION_NAME%-*}"
             echo "MIERU_SOURCE_VERSION=$mieru_source_version"
             echo "MIERU_SUBMODULE_SHA=$actual_sha"
           } >> "$GITHUB_ENV"
@@ -71,11 +94,13 @@ jobs:
         if: steps.cache-assets.outputs.cache-hit != 'true'
         run: make assets
       - name: Build Android ARM64 libcore
-        env:
-          GOMOBILE_ANDROID_TARGET: android/arm64
         run: |
+          jq '(.platforms[] | select(.id == "android").targets) = ["arm64"]' libcore/ffi.json > "$RUNNER_TEMP/ffi-arm64.json"
+          cp "$RUNNER_TEMP/ffi-arm64.json" libcore/ffi.json
           make libcore_android
-          test "$(unzip -Z1 composeApp/libs/libcore.aar | grep '^jni/.*libgojni[.]so$')" = jni/arm64-v8a/libgojni.so
+          test "$(unzip -Z1 composeApp/libs/libcore.aar | grep '^jni/.*libcore[.]so$')" = jni/arm64-v8a/libcore.so
+      - name: Run Android lint and Detekt
+        run: make lint_android
       - name: Run targeted regression tests
         env:
           BUILD_PLUGIN: none
@@ -84,6 +109,9 @@ jobs:
             --tests 'fr.husi.fmt.mieru.*' --tests 'fr.husi.core.WireCoreClientTest' \
             --tests 'fr.husi.fmt.ConfigBuilderTest' --tests 'fr.husi.fmt.hysteria.HysteriaFmtTest' \
             --tests 'fr.husi.database.Room3CompatibilityTest' --tests 'fr.husi.net.*' \
+            --tests 'fr.husi.fmt.naive.*' --tests 'fr.husi.fmt.shadowquic.*' --tests 'fr.husi.vpn.*' \
+            --tests 'fr.husi.fmt.*' --tests 'fr.husi.ui.ImportLinkInteractorTest' \
+            --tests 'fr.husi.database.preference.DataStorePreferenceDataStoreBackupTest' \
             --tests 'fr.husi.fmt.plugin.CustomPluginFmtTest' --tests 'fr.husi.ui.profile.CustomPluginSettingsViewModelTest'
       - name: Build embedded Hysteria 2 ARM64
         run: |
@@ -136,18 +164,18 @@ jobs:
           fi
           "$aapt2" dump xmltree "$apk" --file AndroidManifest.xml > artifact/manifest.txt
           python3 - "$apk" <<'PY'
-          import sys, zipfile
+          import os, sys, zipfile
           with zipfile.ZipFile(sys.argv[1]) as archive:
               assert archive.testzip() is None, "ZIP integrity failure"
               names = archive.namelist()
               assert len(names) == len(set(names)), "Duplicate ZIP entries"
               assert names.count("AndroidManifest.xml") == 1, "Missing manifest"
-              for lib in ("libmieru.so", "libhysteria2.so", "libgojni.so"):
+              for lib in ("libmieru.so", "libhysteria2.so", "libcore.so"):
                   assert names.count("lib/arm64-v8a/" + lib) == 1, f"Missing {lib}"
               for lib in ("libjuicity.so", "libshadowquic.so", "libnaive.so"):
                   assert "lib/arm64-v8a/" + lib not in names, f"Unexpected {lib}"
-              assert b"3.40.0" in archive.read("lib/arm64-v8a/libmieru.so")
-              assert b"v2.14.0\0android\0" in archive.read("lib/arm64-v8a/libhysteria2.so")
+              assert os.environ["MIERU_SOURCE_VERSION"].encode() in archive.read("lib/arm64-v8a/libmieru.so")
+              assert (b"v" + os.environ["HYSTERIA_SOURCE_VERSION"].encode() + b"\0android\0") in archive.read("lib/arm64-v8a/libhysteria2.so")
               assert all(not n.startswith("lib/") or n.startswith("lib/arm64-v8a/") for n in names), "Unexpected ABI"
               assert not any(n.upper().startswith("META-INF/") and n.upper().endswith((".SF", ".RSA", ".DSA", ".EC", "MANIFEST.MF")) for n in names), "JAR signing material"
               with open(sys.argv[1], "rb") as apk_file:

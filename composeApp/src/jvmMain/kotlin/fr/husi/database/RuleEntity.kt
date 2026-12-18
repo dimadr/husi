@@ -2,6 +2,7 @@ package fr.husi.database
 
 import androidx.room3.ColumnInfo
 import androidx.room3.ColumnTypeConverters
+import androidx.room3.Dao as RoomDao
 import androidx.room3.Delete
 import androidx.room3.Entity
 import androidx.room3.Insert
@@ -51,8 +52,7 @@ data class RuleEntity(
     // action: route-options
     @ColumnInfo(defaultValue = "") var overrideAddress: String = "",
     @ColumnInfo(defaultValue = "0") var overridePort: Int = 0,
-    @ColumnInfo(defaultValue = "0") var tlsFragment: Boolean = false,
-    @ColumnInfo(defaultValue = "0") var tlsRecordFragment: Boolean = false,
+    @ColumnInfo(defaultValue = "") var tlsFragment: String = "",
     @ColumnInfo(defaultValue = "") var tlsFragmentFallbackDelay: String = "",
     @ColumnInfo(defaultValue = "") var tlsSpoof: String = "",
     @ColumnInfo(defaultValue = "") var tlsSpoofMethod: String = "",
@@ -87,7 +87,7 @@ data class RuleEntity(
         return name.takeIf { it.isNotBlank() } ?: "Rule $id"
     }
 
-    @androidx.room3.Dao
+    @RoomDao
     interface Dao {
 
         /**

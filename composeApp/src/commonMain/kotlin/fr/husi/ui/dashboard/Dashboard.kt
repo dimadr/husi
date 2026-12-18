@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CheckableDropdownMenuItem
-import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExpandedFullScreenSearchBar
 import androidx.compose.material3.MenuDefaults
@@ -24,7 +22,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SearchBarValue
-import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberBottomSheetState
@@ -56,9 +53,12 @@ import fr.husi.compose.DropdownMenuSectionHeader
 import fr.husi.compose.SagerFabClearance
 import fr.husi.compose.SimpleIconButton
 import fr.husi.compose.TextButton
+import fr.husi.compose.material3.CheckableDropdownMenuItem
+import fr.husi.compose.material3.DropdownMenuGroup
 import fr.husi.compose.material3.Icon
 import fr.husi.compose.material3.PrimaryTabRow
 import fr.husi.compose.material3.ScrollableDropdownMenuPopup
+import fr.husi.compose.material3.SelectableDropdownMenuItem
 import fr.husi.compose.material3.Tab
 import fr.husi.compose.material3.Text
 import fr.husi.compose.paddingHorizontal
@@ -114,8 +114,7 @@ import fr.husi.resources.traffic_status
 import fr.husi.resources.warning_amber
 import fr.husi.compose.LocalSnackbarEmitter
 import fr.husi.ui.StringOrRes
-import fr.husi.ui.openconnect.OpenConnectAuthActions
-import fr.husi.ui.openvpn.OpenVPNAuthActions
+import fr.husi.vpn.VpnEndpointState
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
@@ -130,12 +129,12 @@ internal enum class DashboardPage {
 internal fun DashboardContent(
     modifier: Modifier = Modifier,
     dashboardViewModel: DashboardPresenter,
-    openConnectController: OpenConnectAuthActions,
-    openVPNController: OpenVPNAuthActions,
     onCreateRoute: ((Set<ConnectionFields>, ConnectionDetailState) -> Unit)? = null,
     targetMenu: @Composable (groupCount: Int, dismiss: () -> Unit) -> Unit,
     onOpenTailscaleEndpoint: (String) -> Unit,
+    onOpenVpnEndpoint: (String) -> Unit,
     tailscaleEndpoints: List<TailscaleEndpointState>,
+    vpnEndpoints: List<VpnEndpointState> = emptyList(),
     targetConnected: Boolean,
     remoteSessionKey: Long?,
     remoteBanner: @Composable () -> Unit,
@@ -533,22 +532,19 @@ internal fun DashboardContent(
                 when (dashboardPage) {
                     DashboardPage.Stats -> DashboardStatusScreen(
                         tailscaleEndpoints = tailscaleEndpoints,
+                        vpnEndpoints = vpnEndpoints,
                         uiState = uiState,
-                        openConnectController = openConnectController,
-                        openVPNController = openVPNController,
                         contentPadding = pageContentPadding,
                         detectIP = dashboardViewModel::detectIP,
                         selectClashMode = { dashboardViewModel.setClashMode(it) },
                         setSystemProxyEnabled = { dashboardViewModel.setSystemProxyEnabled(it) },
-                        showError = { message ->
-                            snackbar.show(StringOrRes.Direct(message))
-                        },
                         onCopySuccess = {
                             snackbar.show(StringOrRes.Res(Res.string.copy_success))
                         },
                         isEditing = isEditingDashboard,
                         onWidgetsChange = { dashboardViewModel.setDashboardWidgets(it) },
                         onOpenTailscaleEndpoint = onOpenTailscaleEndpoint,
+                        onOpenVpnEndpoint = onOpenVpnEndpoint,
                     )
 
                     DashboardPage.Connections -> DashboardConnectionsScreen(
@@ -672,7 +668,6 @@ private fun CapsuleActionsScope.DashboardPageOverflowMenu(
                 onDismissRequest = dismiss,
             ) {
                 targetMenu(2, dismiss)
-                Spacer(modifier = Modifier.height(MenuDefaults.GroupSpacing))
                 DropdownMenuGroup(
                     shapes = MenuDefaults.groupShape(1, 2),
                 ) {

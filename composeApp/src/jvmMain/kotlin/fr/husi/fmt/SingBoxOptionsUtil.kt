@@ -198,8 +198,7 @@ fun Rule_Default.checkEmpty(): Boolean {
 
     if (override_address?.isNotEmpty() == true) return false
     if (override_port != null && override_port!! > 0) return false
-    if (tls_fragment == true) return false
-    if (tls_record_fragment == true) return false
+    if (!tls_fragment.isNullOrBlank()) return false
 
     if (strategy != null) return false
     if (disable_cache == true) return false
@@ -475,6 +474,8 @@ fun isEndpoint(type: String): Boolean = when (type) {
     SingBoxOptions.TYPE_WIREGUARD -> true
     SingBoxOptions.TYPE_OPENCONNECT -> true
     SingBoxOptions.TYPE_OPENVPN_CLIENT -> true
+    SingBoxOptions.TYPE_IKEV2_CLIENT -> true
+    SingBoxOptions.TYPE_SSTP_CLIENT -> true
     SingBoxOptions.TYPE_MASQUE_CLIENT -> true
     SingBoxOptions.TYPE_TAILSCALE -> true
     else -> false
@@ -506,6 +507,8 @@ fun proxyDisplayName(type: String): String = when (type) {
     SingBoxOptions.TYPE_WIREGUARD -> "WireGuard"
     SingBoxOptions.TYPE_OPENCONNECT -> "OpenConnect"
     SingBoxOptions.TYPE_OPENVPN_CLIENT -> "OpenVPN"
+    SingBoxOptions.TYPE_IKEV2_CLIENT -> "IKEv2"
+    SingBoxOptions.TYPE_SSTP_CLIENT -> "SSTP"
     SingBoxOptions.TYPE_MASQUE_CLIENT -> "MASQUE"
     SingBoxOptions.TYPE_TAILSCALE -> "Tailscale"
     SingBoxOptions.TYPE_TAILCAT -> "Tailcat"

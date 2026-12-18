@@ -19,6 +19,7 @@ import fr.husi.compose.preferenceGroup
 import fr.husi.fmt.masque.MASQUEBean
 import fr.husi.ktx.contentOrUnset
 import fr.husi.platform.PlatformInfo
+import fr.husi.fmt.SingBoxOptions
 import fr.husi.resources.Res
 import fr.husi.resources.allow_insecure
 import fr.husi.resources.alpn
@@ -27,11 +28,13 @@ import fr.husi.resources.cert_public_key_sha256
 import fr.husi.resources.certificates
 import fr.husi.resources.client_certificate
 import fr.husi.resources.client_key
+import fr.husi.resources.cloud
 import fr.husi.resources.code
 import fr.husi.resources.computer_cancel
 import fr.husi.resources.copyright
 import fr.husi.resources.directions_boat
 import fr.husi.resources.disable_version_fallback
+import fr.husi.resources.domain
 import fr.husi.resources.domino_mask
 import fr.husi.resources.ech
 import fr.husi.resources.ech_config
@@ -42,6 +45,8 @@ import fr.husi.resources.http_headers
 import fr.husi.resources.http_path
 import fr.husi.resources.lock
 import fr.husi.resources.lock_open
+import fr.husi.resources.masque_warp_mode
+import fr.husi.resources.masque_warp_mode_summary
 import fr.husi.resources.mtu
 import fr.husi.resources.mutual_tls
 import fr.husi.resources.nfc
@@ -65,7 +70,6 @@ import fr.husi.resources.timelapse
 import fr.husi.resources.tls
 import fr.husi.resources.tls_fragment
 import fr.husi.resources.tls_fragment_fallback_delay
-import fr.husi.resources.tls_record_fragment
 import fr.husi.resources.tls_spoof
 import fr.husi.resources.tls_spoof_method
 import fr.husi.resources.toc
@@ -74,6 +78,7 @@ import fr.husi.resources.username_opt
 import fr.husi.resources.utls_fingerprint
 import fr.husi.resources.vpn_key
 import fr.husi.resources.wb_sunny
+import fr.husi.resources.wireguard_local_address
 import fr.husi.ui.NavRoutes
 import me.zhanghai.compose.preference.ListPreferenceType
 import org.jetbrains.compose.resources.stringResource
@@ -222,9 +227,36 @@ private fun LazyListScope.masqueSettings(
                 MaskedIcon(Res.drawable.block, IconMaskColors.IconCoral)
             },
         )
+        SwitchPreference(
+            value = uiState.warp,
+            onValueChange = { viewModel.setWarp(it) },
+            enabled = uiState.enableTLS,
+            title = { Text(stringResource(Res.string.masque_warp_mode)) },
+            summary = { Text(stringResource(Res.string.masque_warp_mode_summary)) },
+            icon = {
+                MaskedIcon(Res.drawable.cloud, color = IconMaskColors.IconLightOrange)
+            },
+        )
     }
 
     preferenceGroup(key = "mtu") {
+        TextFieldPreference(
+            value = uiState.localAddress,
+            onValueChange = { viewModel.setLocalAddress(it) },
+            title = { Text(stringResource(Res.string.wireguard_local_address)) },
+            textToValue = { it },
+            icon = {
+                MaskedIcon(
+                    Res.drawable.domain,
+                    color = IconMaskColors.IconLavender,
+                )
+            },
+            summary = { Text(contentOrUnset(uiState.localAddress)) },
+            valueToText = { it },
+            textField = { state, onOk ->
+                MultilineTextField(state, onOk)
+            },
+        )
         TextFieldPreference(
             value = uiState.mtu,
             onValueChange = { viewModel.setMtu(it) },
@@ -387,14 +419,17 @@ private fun LazyListScope.masqueSettings(
                     MaskedIcon(Res.drawable.block, color = IconMaskColors.IconWarmGray)
                 },
             )
-            SwitchPreference(
+            ListPreference(
                 value = uiState.tlsFragment,
+                values = tlsFragmentMethods,
                 onValueChange = { viewModel.setTlsFragment(it) },
                 title = { Text(stringResource(Res.string.tls_fragment)) },
-                enabled = !uiState.tlsRecordFragment,
                 icon = {
                     MaskedIcon(Res.drawable.texture, color = IconMaskColors.IconLightBlue)
                 },
+                summary = { Text(tlsFragmentMethodLabel(uiState.tlsFragment)) },
+                type = ListPreferenceType.DROPDOWN_MENU,
+                valueToText = { AnnotatedString(tlsFragmentMethodLabel(it)) },
             )
             TextFieldPreference(
                 value = uiState.tlsFragmentFallbackDelay,
@@ -404,20 +439,11 @@ private fun LazyListScope.masqueSettings(
                 icon = {
                     MaskedIcon(Res.drawable.timelapse, color = IconMaskColors.IconLightOrange)
                 },
-                enabled = uiState.tlsFragment,
+                enabled = uiState.tlsFragment == SingBoxOptions.TLS_FRAGMENT_SEGMENT,
                 summary = { Text(contentOrUnset(uiState.tlsFragmentFallbackDelay)) },
                 valueToText = { it },
                 textField = { state, onOk ->
                     DurationTextField(state, onOk)
-                },
-            )
-            SwitchPreference(
-                value = uiState.tlsRecordFragment,
-                onValueChange = { viewModel.setTlsRecordFragment(it) },
-                title = { Text(stringResource(Res.string.tls_record_fragment)) },
-                enabled = !uiState.tlsFragment,
-                icon = {
-                    MaskedIcon(Res.drawable.wb_sunny, color = IconMaskColors.IconLavender)
                 },
             )
         }

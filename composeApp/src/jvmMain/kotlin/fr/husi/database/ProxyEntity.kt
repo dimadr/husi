@@ -1,5 +1,6 @@
 package fr.husi.database
 
+import androidx.room3.Dao as RoomDao
 import androidx.room3.Delete
 import androidx.room3.Entity
 import androidx.room3.Ignore
@@ -26,6 +27,7 @@ import fr.husi.fmt.hysteria.HysteriaBean
 import fr.husi.fmt.hysteria.buildHysteriaConfig
 import fr.husi.fmt.hysteria.canUseSingBox
 import fr.husi.fmt.hysteria.toUri
+import fr.husi.fmt.ikev2.IKEv2Bean
 import fr.husi.fmt.internal.ChainBean
 import fr.husi.fmt.internal.ProxySetBean
 import fr.husi.fmt.juicity.JuicityBean
@@ -48,6 +50,7 @@ import fr.husi.fmt.snell.SnellBean
 import fr.husi.fmt.socks.SOCKSBean
 import fr.husi.fmt.socks.toUri
 import fr.husi.fmt.ssh.SSHBean
+import fr.husi.fmt.sstp.SSTPBean
 import fr.husi.fmt.toUniversalLink
 import fr.husi.fmt.tailscale.TailcatBean
 import fr.husi.fmt.tailscale.TailscaleBean
@@ -108,6 +111,8 @@ data class ProxyEntity(
     var wgBean: WireGuardBean? = null,
     var openConnectBean: OpenConnectBean? = null,
     var openVPNBean: OpenVPNBean? = null,
+    var ikev2Bean: IKEv2Bean? = null,
+    var sstpBean: SSTPBean? = null,
     var masqueBean: MASQUEBean? = null,
     var tailscaleBean: TailscaleBean? = null,
     var tailcatBean: TailcatBean? = null,
@@ -151,6 +156,8 @@ data class ProxyEntity(
         const val TYPE_MASQUE = 31
         const val TYPE_TAILSCALE = 32
         const val TYPE_TAILCAT = 33
+        const val TYPE_IKEV2 = 34
+        const val TYPE_SSTP = 35
         const val TYPE_CUSTOM_PLUGIN = 997
         const val TYPE_CONFIG = 998
         const val TYPE_NEKO = 999 // Deleted
@@ -219,7 +226,7 @@ data class ProxyEntity(
         ping = input.readInt()
         if (version < 1) {
             // useless uuid
-            input.readString()
+            val _ = input.readString()
         }
         error = input.readNullableString()
         putByteArray(input.readBytes(input.readVarInt(true)))
@@ -244,6 +251,8 @@ data class ProxyEntity(
             TYPE_WG -> wgBean = BeanConverters.wireguardDeserialize(byteArray)
             TYPE_OPENCONNECT -> openConnectBean = BeanConverters.openConnectDeserialize(byteArray)
             TYPE_OPENVPN -> openVPNBean = BeanConverters.openVPNDeserialize(byteArray)
+            TYPE_IKEV2 -> ikev2Bean = BeanConverters.ikev2Deserialize(byteArray)
+            TYPE_SSTP -> sstpBean = BeanConverters.sstpDeserialize(byteArray)
             TYPE_MASQUE -> masqueBean = BeanConverters.masqueDeserialize(byteArray)
             TYPE_TAILSCALE -> tailscaleBean = BeanConverters.tailscaleDeserialize(byteArray)
             TYPE_TAILCAT -> tailcatBean = BeanConverters.tailcatDeserialize(byteArray)
@@ -289,6 +298,8 @@ data class ProxyEntity(
             TYPE_WG -> wgBean
             TYPE_OPENCONNECT -> openConnectBean
             TYPE_OPENVPN -> openVPNBean
+            TYPE_IKEV2 -> ikev2Bean
+            TYPE_SSTP -> sstpBean
             TYPE_MASQUE -> masqueBean
             TYPE_TAILSCALE -> tailscaleBean
             TYPE_TAILCAT -> tailcatBean
@@ -329,6 +340,7 @@ data class ProxyEntity(
         TYPE_MASQUE -> false
         TYPE_TAILSCALE -> false
         TYPE_TAILCAT -> false
+        TYPE_SSTP -> false
         TYPE_SHADOWQUIC -> shadowQUICBean!!.subProtocol == ShadowQUICBean.SUB_PROTOCOL_SHADOW_QUIC
         else -> true
     }
@@ -512,6 +524,8 @@ data class ProxyEntity(
         wgBean = null
         openConnectBean = null
         openVPNBean = null
+        ikev2Bean = null
+        sstpBean = null
         masqueBean = null
         tailscaleBean = null
         tailcatBean = null
@@ -599,6 +613,16 @@ data class ProxyEntity(
                 openVPNBean = bean
             }
 
+            is IKEv2Bean -> {
+                type = TYPE_IKEV2
+                ikev2Bean = bean
+            }
+
+            is SSTPBean -> {
+                type = TYPE_SSTP
+                sstpBean = bean
+            }
+
             is MASQUEBean -> {
                 type = TYPE_MASQUE
                 masqueBean = bean
@@ -674,7 +698,7 @@ data class ProxyEntity(
         return this
     }
 
-    @androidx.room3.Dao
+    @RoomDao
     interface Dao {
 
         @Query("select * from proxy_entities")
@@ -762,10 +786,10 @@ data class ProxyEntity(
                 insert(toInsert)
             }
             if (toUpdate.isNotEmpty()) {
-                updateProxy(toUpdate)
+                val _ = updateProxy(toUpdate)
             }
             if (toDelete.isNotEmpty()) {
-                deleteProxy(toDelete)
+                val _ = deleteProxy(toDelete)
             }
         }
     }

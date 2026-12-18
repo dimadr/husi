@@ -17,10 +17,10 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularWavyProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExpandedFullScreenSearchBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -28,7 +28,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SearchBarValue
-import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberSearchBarState
@@ -87,8 +86,10 @@ import fr.husi.compose.TextButton
 import fr.husi.compose.colorForUrlTestDelay
 import fr.husi.compose.decodeQRCode
 import fr.husi.compose.getFirstContent
+import fr.husi.compose.material3.DropdownMenu
 import fr.husi.compose.material3.Icon
 import fr.husi.compose.material3.PrimaryScrollableTabRow
+import fr.husi.compose.material3.SelectableDropdownMenuItem
 import fr.husi.compose.material3.Tab
 import fr.husi.compose.material3.Text
 import fr.husi.database.DataStore
@@ -102,6 +103,7 @@ import fr.husi.resources.action_anytls
 import fr.husi.resources.action_direct
 import fr.husi.resources.action_http
 import fr.husi.resources.action_hysteria
+import fr.husi.resources.action_ikev2
 import fr.husi.resources.action_import
 import fr.husi.resources.action_import_file
 import fr.husi.resources.action_juicity
@@ -116,6 +118,7 @@ import fr.husi.resources.action_shadowtls
 import fr.husi.resources.action_snell
 import fr.husi.resources.action_socks
 import fr.husi.resources.action_ssh
+import fr.husi.resources.action_sstp
 import fr.husi.resources.action_tailcat
 import fr.husi.resources.action_trojan
 import fr.husi.resources.action_trusttunnel
@@ -323,6 +326,8 @@ fun ConfigurationScreen(
             Res.string.action_wireguard to ProxyEntity.TYPE_WG,
             Res.string.action_openconnect to ProxyEntity.TYPE_OPENCONNECT,
             Res.string.action_openvpn to ProxyEntity.TYPE_OPENVPN,
+            Res.string.action_ikev2 to ProxyEntity.TYPE_IKEV2,
+            Res.string.action_sstp to ProxyEntity.TYPE_SSTP,
             Res.string.action_masque to ProxyEntity.TYPE_MASQUE,
             Res.string.tailscale to ProxyEntity.TYPE_TAILSCALE,
             Res.string.action_tailcat to ProxyEntity.TYPE_TAILCAT,
@@ -453,8 +458,6 @@ fun ConfigurationScreen(
                                 DropdownMenu(
                                     expanded = showAddMenu,
                                     onDismissRequest = { showAddMenu = false },
-                                    containerColor = MenuDefaults.groupStandardContainerColor,
-                                    shape = MenuDefaults.standaloneGroupShape,
                                 ) {
                                     DropdownMenuActions(
                                         listOfNotNull(
@@ -486,8 +489,6 @@ fun ConfigurationScreen(
                                 DropdownMenu(
                                     expanded = showAddManualMenu,
                                     onDismissRequest = { showAddManualMenu = false },
-                                    containerColor = MenuDefaults.groupStandardContainerColor,
-                                    shape = MenuDefaults.standaloneGroupShape,
                                 ) {
                                     DropdownMenuActions(
                                         manualProfileEntries.map { [title, type] ->
@@ -510,8 +511,6 @@ fun ConfigurationScreen(
                                 DropdownMenu(
                                     expanded = showOverflowMenu,
                                     onDismissRequest = { showOverflowMenu = false },
-                                    containerColor = MenuDefaults.groupStandardContainerColor,
-                                    shape = MenuDefaults.standaloneGroupShape,
                                 ) {
                                     DropdownMenuActions(
                                         listOf(
@@ -547,8 +546,6 @@ fun ConfigurationScreen(
                                 DropdownMenu(
                                     expanded = showConnectionTestMenu,
                                     onDismissRequest = { showConnectionTestMenu = false },
-                                    containerColor = MenuDefaults.groupStandardContainerColor,
-                                    shape = MenuDefaults.standaloneGroupShape,
                                 ) {
                                     DropdownMenuActions(
                                         listOf(
@@ -603,8 +600,6 @@ fun ConfigurationScreen(
                                 DropdownMenu(
                                     expanded = showOrderMenu,
                                     onDismissRequest = { showOrderMenu = false },
-                                    containerColor = MenuDefaults.groupStandardContainerColor,
-                                    shape = MenuDefaults.standaloneGroupShape,
                                 ) {
                                     val orders = listOf(
                                         stringResource(Res.string.group_order_origin),
@@ -739,7 +734,7 @@ fun ConfigurationScreen(
 fun ConfigurationContent(
     modifier: Modifier = Modifier,
     vm: ConfigurationScreenViewModel,
-    pagerState: androidx.compose.foundation.pager.PagerState,
+    pagerState: PagerState,
     preSelected: Long?,
     showActions: Boolean,
     onProfileSelect: (Long) -> Unit,

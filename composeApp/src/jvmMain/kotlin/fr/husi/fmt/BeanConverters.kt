@@ -7,6 +7,7 @@ import fr.husi.fmt.config.ConfigBean
 import fr.husi.fmt.direct.DirectBean
 import fr.husi.fmt.http.HttpBean
 import fr.husi.fmt.hysteria.HysteriaBean
+import fr.husi.fmt.ikev2.IKEv2Bean
 import fr.husi.fmt.internal.ChainBean
 import fr.husi.fmt.internal.ProxySetBean
 import fr.husi.fmt.juicity.JuicityBean
@@ -22,6 +23,7 @@ import fr.husi.fmt.shadowtls.ShadowTLSBean
 import fr.husi.fmt.snell.SnellBean
 import fr.husi.fmt.socks.SOCKSBean
 import fr.husi.fmt.ssh.SSHBean
+import fr.husi.fmt.sstp.SSTPBean
 import fr.husi.fmt.tailscale.TailcatBean
 import fr.husi.fmt.tailscale.TailscaleBean
 import fr.husi.fmt.trojan.TrojanBean
@@ -261,6 +263,20 @@ class BeanConverters {
         fun chainDeserialize(bytes: ByteArray?): ChainBean? {
             if (bytes?.isNotEmpty() != true) return null
             return deserialize(ChainBean(), bytes)
+        }
+
+        @ColumnTypeConverter
+        @JvmStatic
+        fun ikev2Deserialize(bytes: ByteArray?): IKEv2Bean? {
+            if (bytes?.isNotEmpty() != true) return null
+            return deserialize(IKEv2Bean(), bytes)
+        }
+
+        @ColumnTypeConverter
+        @JvmStatic
+        fun sstpDeserialize(bytes: ByteArray?): SSTPBean? {
+            if (bytes?.isNotEmpty() != true) return null
+            return deserialize(SSTPBean(), bytes)
         }
 
         @ColumnTypeConverter

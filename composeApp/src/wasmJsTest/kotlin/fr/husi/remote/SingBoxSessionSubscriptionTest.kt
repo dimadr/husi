@@ -35,8 +35,7 @@ class SingBoxSessionSubscriptionTest {
     private val server = RemoteServer(id = 1L, name = "Test", url = "https://example.com", secret = "secret")
     private val globalStreams = setOf(
         "SubscribeTailscaleStatus",
-        "SubscribeOpenConnectStatus",
-        "SubscribeOpenVPNStatus",
+        "SubscribeVPNStatus",
         "SubscribeServiceStatus",
     )
 

@@ -11,6 +11,8 @@ run:
     - "with_wireguard"
     - "with_openconnect"
     - "with_openvpn"
+    - "with_ikev2"
+    - "with_sstp"
     - "with_tailscale"
     - "with_utls"
     - "badlinkname"
@@ -25,6 +27,7 @@ linters:
     - makezero
     - misspell
     - modernize
+    - prefer_set
     - staticcheck
     - unconvert
 
@@ -36,13 +39,17 @@ linters:
   #                per-entry errors on purpose.
   #   unused     — one GOOS only ever sees half of the platform-split files, so
   #                it reports the other half's helpers (`tunnelName`,
-  #                `linkFlags`, `iteratorToArray`, ...) as dead code.
+  #                `linkFlags`, ...) as dead code.
 
   settings:
+    custom:
+      prefer_set:
+        type: module
+        description: Prefer set.Set[T] from golang.org/x/exp/collection/set over map[T]bool and map[T]struct{}.
     staticcheck:
       checks:
         - all
-        # Naming rules that the JNI/gomobile facing surface cannot follow, and
+        # Naming rules that the JNI/sing-ffi facing surface cannot follow, and
         # doc-comment rules we satisfy where it is worth it rather than always.
         - -ST1000
         - -ST1003

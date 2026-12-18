@@ -5,11 +5,10 @@ import fr.husi.CertProvider
 import fr.husi.Key
 import fr.husi.PLUGIN_CA_FILE
 import fr.husi.bg.BackendState
-import fr.husi.bg.OpenConnectAuthWatcher
-import fr.husi.bg.OpenVPNAuthWatcher
 import fr.husi.bg.ServiceAlert
 import fr.husi.bg.ServiceState
 import fr.husi.bg.TailscaleNotificationWatcher
+import fr.husi.bg.VpnAuthWatcher
 import fr.husi.bg.buildPluginSpecs
 import fr.husi.bg.initPlugins
 import fr.husi.bg.proto.TrafficLooper
@@ -77,6 +76,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.core.context.GlobalContext
 import java.io.File
 import java.io.IOException
+import java.io.OutputStream
 import java.net.UnknownHostException
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
@@ -124,7 +124,7 @@ internal class CoreHostController(
     private val cacheFiles = ArrayList<PlatformFile>()
 
     private var sessionProcess: Process? = null
-    private var sessionStdin: java.io.OutputStream? = null
+    private var sessionStdin: OutputStream? = null
     private var hostReady = false
 
     /**
@@ -209,11 +209,11 @@ internal class CoreHostController(
     }
 
     fun start() {
-        runExclusive { startLocked() }
+        val _ = runExclusive { startLocked() }
     }
 
     fun reload() {
-        runExclusive { reloadLocked() }
+        val _ = runExclusive { reloadLocked() }
     }
 
     fun stop(): Job = runExclusive {
@@ -282,8 +282,8 @@ internal class CoreHostController(
     }
 
     /**
-     * Explicit takeover of a daemon owned by another local user. Disconnects
-     * that owner's client. Failures propagate so the UI can surface them.
+     * Taking over from another user stops their service, clears its snapshot,
+     * and disconnects their clients. Failures propagate to the UI.
      */
     suspend fun takeOverDaemon() {
         withContext(ioDispatcher) {
@@ -360,7 +360,7 @@ internal class CoreHostController(
                     pending.writeText(pem)
                     pending.atomicReplace(directory.resolve(PLUGIN_CA_FILE))
                 } finally {
-                    pending.deleteBlocking()
+                    val _ = pending.deleteBlocking()
                 }
             }
         } catch (e: CancellationException) {
@@ -497,8 +497,7 @@ internal class CoreHostController(
     private suspend fun detachDaemonClientLocked() {
         markHostLost()
         stopDaemonLease()
-        OpenConnectAuthWatcher.stop()
-        OpenVPNAuthWatcher.stop()
+        VpnAuthWatcher.stop()
         TailscaleNotificationWatcher.stop()
         trafficLooper?.stop()
         trafficLooper = null
@@ -632,8 +631,7 @@ internal class CoreHostController(
                 ),
             )
             coreClient.startService(request)
-            OpenConnectAuthWatcher.start()
-            OpenVPNAuthWatcher.start()
+            VpnAuthWatcher.start()
             TailscaleNotificationWatcher.start()
 
             trafficLooper = TrafficLooper(
@@ -686,8 +684,7 @@ internal class CoreHostController(
     }
 
     private suspend fun cleanupLocked() {
-        OpenConnectAuthWatcher.stop()
-        OpenVPNAuthWatcher.stop()
+        VpnAuthWatcher.stop()
         TailscaleNotificationWatcher.stop()
 
         trafficLooper?.stop()

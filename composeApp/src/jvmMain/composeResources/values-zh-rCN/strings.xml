@@ -285,6 +285,8 @@
     <string name="need_restart">重新启动应用程序以应用更改</string>
     <string name="protocol_version">协议版本</string>
     <string name="disable_version_fallback">禁用版本回退</string>
+    <string name="masque_warp_mode">WARP 模式</string>
+    <string name="masque_warp_mode_summary">使用 Cloudflare WARP 协议及 HTTP/2 兼容设置</string>
     <string name="snell_user_key">用户密钥</string>
     <string name="snell_reuse">复用连接</string>
     <string name="snell_mode">模式</string>
@@ -362,6 +364,8 @@
     <string name="route_action">路由动作</string>
     <string name="route_options">路由选项</string>
     <string name="tls_fragment">TLS 分片</string>
+    <string name="tls_fragment_segment">TCP 分段</string>
+    <string name="tls_fragment_disorder">TCP 乱序分段</string>
     <string name="tls_fragment_fallback_delay">TLS 分片回退延迟</string>
     <string name="tls_record_fragment">TLS 记录分片</string>
     <string name="tls_spoof">TLS 伪造 SNI</string>
@@ -544,4 +548,24 @@
     <string name="custom_plugin_placeholder_ca_content_json">经 JSON 转义的 plugin-ca.pem 内容（不含首尾引号）</string>
     <string name="custom_plugin_placeholder_log_level">当前日志级别（trace、debug、info、warn、error、fatal）</string>
     <string name="custom_plugin_placeholder_cache_dir">应用缓存目录路径</string>
+    <string name="ikev2_local_id">本地 ID</string>
+    <string name="ikev2_remote_id">远端 ID</string>
+    <string name="ikev2_authentication">认证</string>
+    <string name="ikev2_auth_type">认证方式</string>
+    <string name="ikev2_auth_psk">预共享密钥</string>
+    <string name="ikev2_auth_password">用户名与密码</string>
+    <string name="ikev2_auth_cert">客户端证书</string>
+    <string name="ikev2_pre_shared_key">预共享密钥</string>
+    <string name="ikev2_eap_tls_identity">EAP-TLS 身份</string>
+    <string name="ikev2_eap_tls_server_name">EAP-TLS 服务器名称</string>
+    <string name="ikev2_eap_tls_certificate">EAP-TLS CA 证书</string>
+    <string name="ikev2_transport_udp_encapsulation">UDP 封装</string>
+    <string name="ikev2_nat_traversal_port">NAT 穿透端口</string>
+    <string name="ikev2_tcp_fallback">TCP 回退</string>
+    <string name="ikev2_tcp_fallback_port">TCP 回退端口</string>
+    <string name="ikev2_post_quantum">后量子密钥交换</string>
+    <string name="ikev2_post_quantum_preferred">优先</string>
+    <string name="ikev2_post_quantum_required">强制</string>
+    <string name="sstp_auth_methods">认证方法</string>
+    <string name="sstp_eap_identity">EAP 身份</string>
 </resources>

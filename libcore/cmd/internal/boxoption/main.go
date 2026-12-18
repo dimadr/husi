@@ -113,6 +113,8 @@ var boxList = []any{
 	option.OpenVPNPullFilterOptions{},
 	option.TailscaleSSHServerOptions{},
 	option.TailcatDERPServer{},
+	option.IKEv2ClientEAPTLSOptions{},
+	option.SSTPClientEAPTLSOptions{},
 	// option.V2RayTransportOptions{},
 	option.DomainResolveOptions{},
 	option.CertificateProvider{},
@@ -194,6 +196,8 @@ var endpointList = []any{
 	option.OpenVPNClientEndpointOptions{},
 	option.MASQUEClientEndpointOptions{},
 	option.TailscaleEndpointOptions{},
+	option.IKEv2ClientEndpointOptions{},
+	option.SSTPClientEndpointOptions{},
 }
 
 var serviceList = []any{
@@ -267,4 +271,6 @@ var newDNSServerList = []any{
 	option.OpenConnectDNSServerOptions{},
 	option.OpenVPNDNSServerOptions{},
 	option.TailscaleDNSServerOptions{},
+	option.IKEv2DNSServerOptions{},
+	option.SSTPDNSServerOptions{},
 }

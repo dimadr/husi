@@ -91,7 +91,11 @@ class ConfigEditViewModel(
                     return@launch
                 }
                 editorPosition.filterNotNull().collectLatest { position ->
-                    val completions = schemaCompleter.complete(position.text, position.cursor)
+                    val completions = schemaCompleter.complete(
+                        text = position.text,
+                        cursor = position.cursor,
+                        includeTagReferences = schema == ConfigSchema.CONFIG,
+                    )
                     uiState.update {
                         it.copy(schemaCompletions = completions, selectedSchemaCompletion = 0)
                     }
@@ -219,19 +223,21 @@ class ConfigEditViewModel(
         }
     }
 
-    fun formatCurrentText() = viewModelScope.launch {
-        val origin = textFieldState.text.toString()
-        val formatted = try {
-            formatJson(origin)
-        } catch (e: Exception) {
-            uiEvent.emit(ConfigEditUiEvent.Alert(e.readableMessage))
-            return@launch
+    fun formatCurrentText() {
+        viewModelScope.launch {
+            val origin = textFieldState.text.toString()
+            val formatted = try {
+                formatJson(origin)
+            } catch (e: Exception) {
+                uiEvent.emit(ConfigEditUiEvent.Alert(e.readableMessage))
+                return@launch
+            }
+            // Formatting is a round trip to the core host; text typed meanwhile wins.
+            if (textFieldState.text.toString() != origin) return@launch
+            textFieldState.setTextAndPlaceCursorAtEnd(formatted)
+            lastText = formatted
+            addToHistory(formatted)
         }
-        // Formatting is a round trip to the core host; text typed meanwhile wins.
-        if (textFieldState.text.toString() != origin) return@launch
-        textFieldState.setTextAndPlaceCursorAtEnd(formatted)
-        lastText = formatted
-        addToHistory(formatted)
     }
 
     private suspend fun formatJson(origin: String): String {
@@ -271,19 +277,21 @@ class ConfigEditViewModel(
         uiEvent.emit(ConfigEditUiEvent.SnackBar(Res.string.ok))
     }
 
-    fun saveAndExit() = viewModelScope.launch {
-        val text = textFieldState.text.toString()
-        val result = if (schema != null) {
-            try {
-                formatJson(text)
-            } catch (e: Exception) {
-                Logs.w(e)
-                uiEvent.emit(ConfigEditUiEvent.Alert(e.readableMessage))
-                return@launch
+    fun saveAndExit() {
+        viewModelScope.launch {
+            val text = textFieldState.text.toString()
+            val result = if (schema != null) {
+                try {
+                    formatJson(text)
+                } catch (e: Exception) {
+                    Logs.w(e)
+                    uiEvent.emit(ConfigEditUiEvent.Alert(e.readableMessage))
+                    return@launch
+                }
+            } else {
+                text
             }
-        } else {
-            text
+            uiEvent.emit(ConfigEditUiEvent.Finish(result))
         }
-        uiEvent.emit(ConfigEditUiEvent.Finish(result))
     }
 }

@@ -7,6 +7,7 @@ import fr.husi.database.ProxyEntity.Companion.TYPE_CUSTOM_PLUGIN
 import fr.husi.database.ProxyEntity.Companion.TYPE_DIRECT
 import fr.husi.database.ProxyEntity.Companion.TYPE_HTTP
 import fr.husi.database.ProxyEntity.Companion.TYPE_HYSTERIA
+import fr.husi.database.ProxyEntity.Companion.TYPE_IKEV2
 import fr.husi.database.ProxyEntity.Companion.TYPE_JUICITY
 import fr.husi.database.ProxyEntity.Companion.TYPE_MASQUE
 import fr.husi.database.ProxyEntity.Companion.TYPE_MIERU
@@ -20,6 +21,7 @@ import fr.husi.database.ProxyEntity.Companion.TYPE_SNELL
 import fr.husi.database.ProxyEntity.Companion.TYPE_SOCKS
 import fr.husi.database.ProxyEntity.Companion.TYPE_SS
 import fr.husi.database.ProxyEntity.Companion.TYPE_SSH
+import fr.husi.database.ProxyEntity.Companion.TYPE_SSTP
 import fr.husi.database.ProxyEntity.Companion.TYPE_TAILCAT
 import fr.husi.database.ProxyEntity.Companion.TYPE_TAILSCALE
 import fr.husi.database.ProxyEntity.Companion.TYPE_TROJAN
@@ -47,6 +49,8 @@ fun ProxyEntity.displayType(): String = when (type) {
     TYPE_WG -> "WireGuard"
     TYPE_OPENCONNECT -> "OpenConnect"
     TYPE_OPENVPN -> "OpenVPN"
+    TYPE_IKEV2 -> "IKEv2"
+    TYPE_SSTP -> "SSTP"
     TYPE_MASQUE -> "MASQUE"
     TYPE_TAILSCALE -> "Tailscale"
     TYPE_TAILCAT -> "Tailcat"

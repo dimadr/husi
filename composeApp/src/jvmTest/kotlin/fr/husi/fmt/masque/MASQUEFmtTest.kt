@@ -30,10 +30,110 @@ class MASQUEFmtTest {
         assertEquals(false, endpoint.disable_version_fallback)
         assertNull(endpoint.username)
         assertNull(endpoint.password)
+        assertNull(endpoint.protocol)
         assertNull(endpoint.path)
         assertNull(endpoint.headers)
+        assertNull(endpoint.http2_connect_mode)
+        assertNull(endpoint.capsule_include_context_id)
+        assertNull(endpoint.address)
         val tls = assertNotNull(endpoint.tls)
         assertEquals(true, tls.enabled)
+        assertNull(tls.server_name)
+    }
+
+    @Test
+    fun `buildSingBoxEndpointMASQUEBean should apply WARP mode defaults`() {
+        val bean = MASQUEBean().apply {
+            serverAddress = "162.159.198.2"
+            serverPort = 443
+            warp = true
+            localAddress = "172.16.0.2/32\n2606:4700:110::2/128"
+            clientCert = "client-cert"
+            clientKey = "client-key"
+        }
+
+        val endpoint = buildSingBoxEndpointMASQUEBean(bean)
+
+        assertEquals(MASQUE_WARP_PROTOCOL, endpoint.protocol)
+        assertEquals(MASQUE_WARP_PATH, endpoint.path)
+        assertEquals(MASQUE_HTTP2_CONNECT_MODE_PLAIN, endpoint.http2_connect_mode)
+        assertEquals(false, endpoint.capsule_include_context_id)
+        assertEquals(listOf("172.16.0.2/32", "2606:4700:110::2/128"), endpoint.address?.toList())
+        assertEquals(listOf(MASQUE_WARP_CONNECT_HOST), endpoint.headers?.get("Host")?.toList())
+        assertEquals(listOf(MASQUE_WARP_PROTOCOL), endpoint.headers?.get("cf-connect-proto")?.toList())
+        assertEquals(listOf("false"), endpoint.headers?.get("pq-enabled")?.toList())
+        assertEquals(MASQUE_WARP_SNI, endpoint.tls?.server_name)
+    }
+
+    @Test
+    fun `buildSingBoxEndpointMASQUEBean should preserve explicit overrides in WARP mode`() {
+        val bean = MASQUEBean().apply {
+            serverAddress = "162.159.198.2"
+            serverPort = 443
+            warp = true
+            path = "/custom"
+            headers = "host:custom.example.com\nx-extra:1"
+            serverName = "zt-masque.cloudflareclient.com"
+        }
+
+        val endpoint = buildSingBoxEndpointMASQUEBean(bean)
+
+        assertEquals("/custom", endpoint.path)
+        assertEquals(listOf("custom.example.com"), endpoint.headers?.get("host")?.toList())
+        assertNull(endpoint.headers?.get("Host"))
+        assertEquals(listOf("1"), endpoint.headers?.get("x-extra")?.toList())
+        assertEquals(listOf(MASQUE_WARP_PROTOCOL), endpoint.headers?.get("cf-connect-proto")?.toList())
+        assertEquals(listOf("false"), endpoint.headers?.get("pq-enabled")?.toList())
+        assertEquals("zt-masque.cloudflareclient.com", endpoint.tls?.server_name)
+    }
+
+    @Test
+    fun `build then parse should round trip WARP mode`() {
+        val source = MASQUEBean().apply {
+            name = "warp-node"
+            serverAddress = "162.159.198.2"
+            serverPort = 443
+            warp = true
+            localAddress = "172.16.0.2/32\n2606:4700:110::2/128"
+            headers = "x-extra:1"
+            clientCert = "client-cert"
+            clientKey = "client-key"
+        }
+
+        val restored = parseMASQUEEndpoint(
+            buildSingBoxEndpointMASQUEBean(source).apply { tag = source.name }.asKxsMap(),
+        )
+
+        assertTrue(restored.warp)
+        assertEquals(source.localAddress, restored.localAddress)
+        assertEquals("", restored.path)
+        assertEquals("x-extra:1", restored.headers)
+        assertEquals("", restored.serverName)
+        assertTrue(restored.enableTLS)
+        assertEquals(source.clientCert, restored.clientCert)
+        assertEquals(source.clientKey, restored.clientKey)
+    }
+
+    @Test
+    fun `parseMASQUEEndpoint should detect WARP from individual WARP fields and single address`() {
+        val h2Warp = parseMASQUEEndpoint(
+            mutableMapOf(
+                "type" to SingBoxOptions.TYPE_MASQUE_CLIENT,
+                "server" to "162.159.198.2",
+                "server_port" to 443L,
+                "http2_connect_mode" to "plain",
+                "capsule_include_context_id" to false,
+                "address" to "172.16.0.2/32",
+                "tls" to mutableMapOf(
+                    "enabled" to true,
+                    "server_name" to "zt-masque.cloudflareclient.com",
+                ),
+            ),
+        )
+
+        assertTrue(h2Warp.warp)
+        assertEquals("172.16.0.2/32", h2Warp.localAddress)
+        assertEquals("zt-masque.cloudflareclient.com", h2Warp.serverName)
     }
 
     @Test
@@ -76,6 +176,8 @@ class MASQUEFmtTest {
         assertEquals("x-token:abc", bean.headers)
         assertEquals(HttpVersion.HTTP_2, bean.httpVersion)
         assertTrue(bean.disableVersionFallback)
+        assertFalse(bean.warp)
+        assertEquals("192.0.2.2/32\n2001:db8::2/128", bean.localAddress)
         assertEquals(1400, bean.mtu)
         assertTrue(bean.enableTLS)
         assertEquals("sni.example.com", bean.serverName)
@@ -87,9 +189,8 @@ class MASQUEFmtTest {
         assertEquals("client-key-a\nclient-key-b", bean.clientKey)
         assertEquals("sha-a\nsha-b", bean.certPublicKeySha256)
         assertEquals(SingBoxOptions.FINGERPRINT_CHROME, bean.utlsFingerprint)
-        assertTrue(bean.tlsFragment)
+        assertEquals(SingBoxOptions.TLS_FRAGMENT_SEGMENT, bean.tlsFragment)
         assertEquals("200ms", bean.tlsFragmentFallbackDelay)
-        assertTrue(bean.tlsRecordFragment)
         assertEquals("spoof.example.com", bean.tlsSpoof)
         assertEquals("wrong-checksum", bean.tlsSpoofMethod)
         assertTrue(bean.ech)
@@ -152,6 +253,7 @@ class MASQUEFmtTest {
             httpVersion = HttpVersion.HTTP_2
             disableVersionFallback = true
             enableTLS = true
+            localAddress = "192.0.2.2/32\n2001:db8::2/128"
             mtu = 1400
             serverName = "sni.example.com"
             allowInsecure = true
@@ -162,9 +264,8 @@ class MASQUEFmtTest {
             clientKey = "client-key-a\nclient-key-b"
             certPublicKeySha256 = "sha-a\nsha-b"
             utlsFingerprint = SingBoxOptions.FINGERPRINT_CHROME
-            tlsFragment = true
+            tlsFragment = SingBoxOptions.TLS_FRAGMENT_SEGMENT
             tlsFragmentFallbackDelay = "200ms"
-            tlsRecordFragment = true
             tlsSpoof = "spoof.example.com"
             tlsSpoofMethod = "wrong-checksum"
             ech = true
@@ -185,7 +286,9 @@ class MASQUEFmtTest {
         assertEquals(source.headers, restored.headers)
         assertEquals(source.httpVersion, restored.httpVersion)
         assertEquals(source.disableVersionFallback, restored.disableVersionFallback)
+        assertEquals(source.warp, restored.warp)
         assertEquals(source.enableTLS, restored.enableTLS)
+        assertEquals(source.localAddress, restored.localAddress)
         assertEquals(source.mtu, restored.mtu)
         assertEquals(source.serverName, restored.serverName)
         assertEquals(source.allowInsecure, restored.allowInsecure)
@@ -198,7 +301,6 @@ class MASQUEFmtTest {
         assertEquals(source.utlsFingerprint, restored.utlsFingerprint)
         assertEquals(source.tlsFragment, restored.tlsFragment)
         assertEquals(source.tlsFragmentFallbackDelay, restored.tlsFragmentFallbackDelay)
-        assertEquals(source.tlsRecordFragment, restored.tlsRecordFragment)
         assertEquals(source.tlsSpoof, restored.tlsSpoof)
         assertEquals(source.tlsSpoofMethod, restored.tlsSpoofMethod)
         assertEquals(source.ech, restored.ech)
@@ -219,6 +321,7 @@ class MASQUEFmtTest {
             httpVersion = HttpVersion.HTTP_2
             disableVersionFallback = true
             enableTLS = false
+            localAddress = "172.16.0.2/32\n2606:4700:110::2/128"
             mtu = 1400
             serverName = "sni.example.com"
             alpn = "h2"
@@ -227,9 +330,8 @@ class MASQUEFmtTest {
             utlsFingerprint = SingBoxOptions.FINGERPRINT_FIREFOX
             allowInsecure = true
             disableSNI = true
-            tlsFragment = true
+            tlsFragment = SingBoxOptions.TLS_FRAGMENT_DISORDER
             tlsFragmentFallbackDelay = "200ms"
-            tlsRecordFragment = false
             ech = true
             echConfig = "cfg-1"
             echQueryServerName = "ech.example.com"
@@ -251,6 +353,8 @@ class MASQUEFmtTest {
         assertEquals(HttpVersion.HTTP_2, restored.httpVersion)
         assertTrue(restored.disableVersionFallback)
         assertFalse(restored.enableTLS)
+        assertEquals(source.localAddress, restored.localAddress)
+        assertFalse(restored.warp)
         assertEquals(source.mtu, restored.mtu)
         assertEquals(source.serverName, restored.serverName)
         assertEquals(source.alpn, restored.alpn)
@@ -261,7 +365,6 @@ class MASQUEFmtTest {
         assertEquals(source.disableSNI, restored.disableSNI)
         assertEquals(source.tlsFragment, restored.tlsFragment)
         assertEquals(source.tlsFragmentFallbackDelay, restored.tlsFragmentFallbackDelay)
-        assertEquals(source.tlsRecordFragment, restored.tlsRecordFragment)
         assertEquals(source.ech, restored.ech)
         assertEquals(source.echConfig, restored.echConfig)
         assertEquals(source.echQueryServerName, restored.echQueryServerName)
@@ -269,6 +372,31 @@ class MASQUEFmtTest {
         assertEquals(source.clientKey, restored.clientKey)
         assertEquals(source.tlsSpoof, restored.tlsSpoof)
         assertEquals(source.tlsSpoofMethod, restored.tlsSpoofMethod)
+    }
+
+    @Test
+    fun `serialize then deserialize should round trip WARP mode with TLS`() {
+        val source = MASQUEBean().apply {
+            enableTLS = true
+            warp = true
+            localAddress = "172.16.0.2/32"
+        }
+
+        val restored = source.clone()
+
+        assertTrue(restored.enableTLS)
+        assertTrue(restored.warp)
+        assertEquals("172.16.0.2/32", restored.localAddress)
+    }
+
+    @Test
+    fun `initializeDefaultValues should disable warp when TLS is disabled`() {
+        val bean = MASQUEBean().apply {
+            enableTLS = false
+            warp = true
+        }.applyDefaultValues()
+
+        assertFalse(bean.warp)
     }
 
     private fun fullEndpoint(version: Long): JSONMap = mutableMapOf(
@@ -282,6 +410,7 @@ class MASQUEFmtTest {
         "headers" to mutableMapOf<String, Any?>("X-Token" to listOf("abc")),
         "version" to version,
         "disable_version_fallback" to true,
+        "address" to listOf("192.0.2.2/32", "2001:db8::2/128"),
         "mtu" to 1400L,
         "tls" to mutableMapOf(
             "enabled" to true,
@@ -297,9 +426,8 @@ class MASQUEFmtTest {
                 "enabled" to true,
                 "fingerprint" to SingBoxOptions.FINGERPRINT_CHROME,
             ),
-            "fragment" to true,
+            "fragment" to SingBoxOptions.TLS_FRAGMENT_SEGMENT,
             "fragment_fallback_delay" to "200ms",
-            "record_fragment" to true,
             "spoof" to "spoof.example.com",
             "spoof_method" to "wrong-checksum",
             "ech" to mutableMapOf(

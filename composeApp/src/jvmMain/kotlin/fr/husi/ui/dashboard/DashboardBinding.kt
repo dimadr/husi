@@ -1,7 +1,5 @@
 package fr.husi.ui.dashboard
 
-import fr.husi.tailscale.TailscaleStatusRepository
-
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
@@ -13,21 +11,21 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import fr.husi.core.remote.RemoteControlManager
+import fr.husi.tailscale.TailscaleStatusRepository
 import fr.husi.ui.RouteSettingsUiState
-import fr.husi.ui.openconnect.OpenConnectAuthController
-import fr.husi.ui.openvpn.OpenVPNAuthController
 import fr.husi.ui.remote.RemoteSessionBanner
 import fr.husi.ui.remote.RemoteTargetMenuSection
+import fr.husi.ui.vpn.VpnAuthController
 import org.koin.compose.koinInject
 
 @Composable
 fun DashboardScreen(
     modifier: Modifier = Modifier,
-    openConnectController: OpenConnectAuthController,
-    openVPNController: OpenVPNAuthController,
+    vpnController: VpnAuthController,
     openRouteSettings: (RouteSettingsUiState) -> Unit,
     onOpenRemoteControl: () -> Unit,
     onOpenTailscaleEndpoint: (String) -> Unit,
+    onOpenVpnEndpoint: (String) -> Unit,
 ) {
     val loadPlatformNetworkInfo = rememberLoadPlatformNetworkInfo()
     val remoteControl = koinInject<RemoteControlManager>()
@@ -39,15 +37,16 @@ fun DashboardScreen(
     val targetConnected by remoteControl.targetConnected.collectAsStateWithLifecycle()
     val tailscaleRepository = koinInject<TailscaleStatusRepository>()
     val tailscaleSnapshot by tailscaleRepository.snapshot.collectAsStateWithLifecycle()
+    val vpnEndpoints by vpnController.endpoints.collectAsStateWithLifecycle()
     DashboardContent(
         modifier = modifier,
         dashboardViewModel = presenter,
-        openConnectController = openConnectController,
-        openVPNController = openVPNController,
         onCreateRoute = { fields, connection -> openRouteSettings(createRouteDraft(fields, connection)) },
         targetMenu = { count, dismiss -> RemoteTargetMenuSection(groupIndex = 0, groupCount = count, onManage = onOpenRemoteControl, onDismiss = dismiss) },
         onOpenTailscaleEndpoint = onOpenTailscaleEndpoint,
+        onOpenVpnEndpoint = onOpenVpnEndpoint,
         tailscaleEndpoints = tailscaleSnapshot.endpoints,
+        vpnEndpoints = vpnEndpoints,
         targetConnected = targetConnected,
         remoteSessionKey = remoteSession?.server?.id,
         remoteBanner = { RemoteSessionBanner(windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal), remoteControl = remoteControl) },

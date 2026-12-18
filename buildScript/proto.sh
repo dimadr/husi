@@ -44,8 +44,7 @@ KEEP_STARTED_SERVICE_RPCS=(
   StartSTUNTest StartNetworkQualityTest
   GetClashModeStatus SubscribeClashMode SetClashMode
   SubscribeConnections CloseConnection CloseAllConnections
-  SubscribeOpenConnectStatus SubmitOpenConnectAuthResponse CancelOpenConnectAuthChallenge
-  SubscribeOpenVPNStatus SubmitOpenVPNChallengeResponse CancelOpenVPNChallenge
+  SubscribeVPNStatus SubmitVPNAuthResponse CancelVPNAuthChallenge
   SubscribeTailscaleStatus StartTailscalePing SetTailscaleExitNode TailscaleLogout TailscaleReauthenticate
   GetTailscaleCertificate StartTailscaleSSHSession
   SubscribeTaildropInbox MarkTaildropInboxRead SendTaildropFiles

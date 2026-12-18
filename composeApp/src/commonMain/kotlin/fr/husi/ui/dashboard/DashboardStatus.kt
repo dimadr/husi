@@ -38,7 +38,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.husi.compose.BoxedVerticalScrollbar
 import fr.husi.compose.SimpleIconButton
 import fr.husi.compose.material3.Button
@@ -51,8 +50,6 @@ import fr.husi.compose.theme.HusiScrollbarDefaults
 import fr.husi.fmt.LOCALHOST4
 import fr.husi.ktx.formatMemoryBytes
 import fr.husi.resources.Res
-import fr.husi.resources.action_openconnect
-import fr.husi.resources.action_openvpn
 import fr.husi.resources.add
 import fr.husi.resources.clash_mode
 import fr.husi.resources.close
@@ -79,10 +76,10 @@ import fr.husi.resources.dashboard_traffic_usage
 import fr.husi.resources.traffic_connections
 import fr.husi.resources.visibility
 import fr.husi.resources.visibility_off
+import fr.husi.resources.vpn_endpoints
 import fr.husi.tailscale.TailscaleEndpointState
-import fr.husi.ui.openconnect.OpenConnectAuthActions
-import fr.husi.ui.openvpn.OpenVPNAuthActions
 import fr.husi.ui.stringOrRes
+import fr.husi.vpn.VpnEndpointState
 import io.github.oikvpqya.compose.fastscroller.rememberScrollbarAdapter
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -92,18 +89,17 @@ import org.jetbrains.compose.resources.vectorResource
 internal fun DashboardStatusScreen(
     modifier: Modifier = Modifier,
     uiState: DashboardState,
-    openConnectController: OpenConnectAuthActions,
-    openVPNController: OpenVPNAuthActions,
     contentPadding: PaddingValues,
     isEditing: Boolean,
     detectIP: () -> Unit,
     selectClashMode: (mode: String) -> Unit,
     setSystemProxyEnabled: (Boolean) -> Unit,
-    showError: (String) -> Unit,
     onCopySuccess: () -> Unit,
     onWidgetsChange: (List<DashboardWidgetEntry>) -> Unit,
     onOpenTailscaleEndpoint: (String) -> Unit,
+    onOpenVpnEndpoint: (String) -> Unit,
     tailscaleEndpoints: List<TailscaleEndpointState>,
+    vpnEndpoints: List<VpnEndpointState> = emptyList(),
 ) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
@@ -111,15 +107,10 @@ internal fun DashboardStatusScreen(
     var sourceAddressesVisible by remember { mutableStateOf(false) }
     var networkInterfacesVisible by remember { mutableStateOf(false) }
 
-    val openConnectEndpoints by openConnectController.endpoints.collectAsStateWithLifecycle()
-    val openVPNEndpoints by openVPNController.endpoints.collectAsStateWithLifecycle()
-
-
     val entries = uiState.dashboardWidgets
     val hasContent = { widget: DashboardWidget ->
         when (widget) {
-            DashboardWidget.OpenConnect -> openConnectEndpoints.isNotEmpty()
-            DashboardWidget.OpenVPN -> openVPNEndpoints.isNotEmpty()
+            DashboardWidget.VpnEndpoints -> vpnEndpoints.isNotEmpty()
             DashboardWidget.Tailscale -> tailscaleEndpoints.isNotEmpty()
             DashboardWidget.ClashMode -> uiState.clashModes.isNotEmpty()
             // A remote core reports only its total rate, with no direct split.
@@ -165,8 +156,6 @@ internal fun DashboardStatusScreen(
                     DashboardWidgetContent(
                         widget = widget,
                         uiState = uiState,
-                        openConnectController = openConnectController,
-                        openVPNController = openVPNController,
                         sourceAddressesVisible = sourceAddressesVisible,
                         onToggleSourceAddressesVisible = {
                             sourceAddressesVisible = !sourceAddressesVisible
@@ -178,9 +167,10 @@ internal fun DashboardStatusScreen(
                         detectIP = detectIP,
                         selectClashMode = selectClashMode,
                         setSystemProxyEnabled = setSystemProxyEnabled,
-                        showError = showError,
                         tailscaleEndpoints = tailscaleEndpoints,
+                        vpnEndpoints = vpnEndpoints,
                         onOpenTailscaleEndpoint = onOpenTailscaleEndpoint,
+                        onOpenVpnEndpoint = onOpenVpnEndpoint,
                         onCopy = { value ->
                             scope.launch { clipboard.setPlainText(value) }
                             onCopySuccess()
@@ -228,8 +218,6 @@ internal fun DashboardStatusScreen(
 private fun DashboardWidgetContent(
     widget: DashboardWidget,
     uiState: DashboardState,
-    openConnectController: OpenConnectAuthActions,
-    openVPNController: OpenVPNAuthActions,
     sourceAddressesVisible: Boolean,
     onToggleSourceAddressesVisible: () -> Unit,
     networkInterfacesVisible: Boolean,
@@ -237,9 +225,10 @@ private fun DashboardWidgetContent(
     detectIP: () -> Unit,
     selectClashMode: (mode: String) -> Unit,
     setSystemProxyEnabled: (Boolean) -> Unit,
-    showError: (String) -> Unit,
     tailscaleEndpoints: List<TailscaleEndpointState>,
+    vpnEndpoints: List<VpnEndpointState>,
     onOpenTailscaleEndpoint: (String) -> Unit,
+    onOpenVpnEndpoint: (String) -> Unit,
     onCopy: (String) -> Unit,
 ) {
     when (widget) {
@@ -259,14 +248,9 @@ private fun DashboardWidgetContent(
 
         DashboardWidget.Status -> StatusCard(uiState = uiState)
 
-        DashboardWidget.OpenConnect -> OpenConnectStatusSection(
-            controller = openConnectController,
-            showError = showError,
-        )
-
-        DashboardWidget.OpenVPN -> OpenVPNStatusSection(
-            controller = openVPNController,
-            showError = showError,
+        DashboardWidget.VpnEndpoints -> VpnStatusSection(
+            endpoints = vpnEndpoints,
+            onOpenEndpoint = onOpenVpnEndpoint,
         )
 
         DashboardWidget.Tailscale -> TailscaleStatusSection(
@@ -350,8 +334,7 @@ private fun dashboardWidgetTitle(widget: DashboardWidget): String = stringResour
         DashboardWidget.ExitIP -> Res.string.ip_test
         DashboardWidget.TrafficUsage -> Res.string.dashboard_traffic_usage
         DashboardWidget.Status -> Res.string.status_status
-        DashboardWidget.OpenConnect -> Res.string.action_openconnect
-        DashboardWidget.OpenVPN -> Res.string.action_openvpn
+        DashboardWidget.VpnEndpoints -> Res.string.vpn_endpoints
         DashboardWidget.Tailscale -> Res.string.tailscale
         DashboardWidget.SourceAddress -> Res.string.source_address
         DashboardWidget.ClashMode -> Res.string.clash_mode
