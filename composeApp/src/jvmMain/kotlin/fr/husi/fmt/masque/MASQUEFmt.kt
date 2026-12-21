@@ -3,6 +3,7 @@
 package fr.husi.fmt.masque
 
 import fr.husi.fmt.HttpVersion
+import fr.husi.fmt.SingBoxConstants
 import fr.husi.fmt.SingBoxOptions
 import fr.husi.fmt.buildHeader
 import fr.husi.fmt.listable
@@ -26,7 +27,7 @@ private const val HEADER_PQ_ENABLED_FALSE = "false"
 
 fun buildSingBoxEndpointMASQUEBean(bean: MASQUEBean): SingBoxOptions.Endpoint_MASQUEClientOptions {
     return SingBoxOptions.Endpoint_MASQUEClientOptions().apply {
-        type = SingBoxOptions.TYPE_MASQUE_CLIENT
+        type = SingBoxConstants.TYPE_MASQUE_CLIENT
         server = bean.serverAddress
         server_port = bean.serverPort
         username = bean.username.blankAsNull()
@@ -47,6 +48,9 @@ fun buildSingBoxEndpointMASQUEBean(bean: MASQUEBean): SingBoxOptions.Endpoint_MA
         headers = builtHeaders.takeIf { it.isNotEmpty() }
         version = bean.httpVersion
         disable_version_fallback = bean.disableVersionFallback
+        connection_rotation_interval = bean.connectionRotationInterval
+            .takeIf { bean.httpVersion != HttpVersion.HTTP_1 }
+            ?.blankAsNull()
         address = bean.localAddress.blankAsNull()?.listByLineOrComma()?.toMutableList()
         mtu = bean.mtu
         if (bean.enableTLS) {
@@ -69,7 +73,7 @@ fun buildSingBoxEndpointMASQUEBean(bean: MASQUEBean): SingBoxOptions.Endpoint_MA
                     }
                 }
                 fragment = bean.tlsFragment.blankAsNull()
-                if (bean.tlsFragment == SingBoxOptions.TLS_FRAGMENT_SEGMENT) {
+                if (bean.tlsFragment == SingBoxConstants.TLS_FRAGMENT_SEGMENT) {
                     fragment_fallback_delay = bean.tlsFragmentFallbackDelay.blankAsNull()
                 }
                 bean.tlsSpoof.blankAsNull()?.let {
@@ -106,6 +110,7 @@ fun parseMASQUEEndpoint(json: JSONMap): MASQUEBean = MASQUEBean().apply {
 
             "version" -> httpVersion = masqueHttpVersion(value)
             "disable_version_fallback" -> disableVersionFallback = value.toString().toBoolean()
+            "connection_rotation_interval" -> connectionRotationInterval = value.toString()
             "http2_connect_mode" -> if (value.toString() == MASQUE_HTTP2_CONNECT_MODE_PLAIN) {
                 warp = true
             }

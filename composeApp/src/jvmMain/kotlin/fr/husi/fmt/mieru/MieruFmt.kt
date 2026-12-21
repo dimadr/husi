@@ -168,8 +168,8 @@ fun MieruBean.toUri(): String = buildUrl("mierus") {
     mtu.takeIf { it > 0 }?.let {
         addQueryParameter("mtu", it.toString())
     }
-    serverMuxNumber.takeIf { it > 0 }?.let {
-        addQueryParameter("multiplexing", mieruMuxToString(it))
+    mieruMuxToString(serverMuxNumber)?.let {
+        addQueryParameter("multiplexing", it)
     }
     trafficPattern.blankAsNull()?.let { trafficPattern ->
         val base64TrafficPattern = runCatching {
@@ -192,17 +192,20 @@ private fun String.queryParameterValues(key: String): List<String> {
 }
 
 private fun parseMieruMux(link: String): Int? = when (link) {
-    "MULTIPLEXING_OFF" -> 0
+    "MULTIPLEXING_DEFAULT" -> 0
+    "MULTIPLEXING_OFF" -> 4
     "MULTIPLEXING_LOW" -> 1
-    "MULTIPLEXING_MEDIUM" -> 2
+    // Before 2.4.12 Husi exported Middle as MEDIUM. Accept it only on import.
+    "MULTIPLEXING_MIDDLE", "MULTIPLEXING_MEDIUM" -> 2
     "MULTIPLEXING_HIGH" -> 3
     else -> null
 }
 
 private fun mieruMuxToString(level: Int): String? = when (level) {
-    // 0 -> "MULTIPLEXING_OFF"
+    // 0 is "not set": the field is omitted and mieru uses its default.
     1 -> "MULTIPLEXING_LOW"
-    2 -> "MULTIPLEXING_MEDIUM"
+    2 -> "MULTIPLEXING_MIDDLE"
     3 -> "MULTIPLEXING_HIGH"
+    4 -> "MULTIPLEXING_OFF"
     else -> null
 }

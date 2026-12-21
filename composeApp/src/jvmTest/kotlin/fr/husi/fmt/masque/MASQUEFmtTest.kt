@@ -1,7 +1,7 @@
 package fr.husi.fmt.masque
 
 import fr.husi.fmt.HttpVersion
-import fr.husi.fmt.SingBoxOptions
+import fr.husi.fmt.SingBoxConstants
 import fr.husi.fmt.parseOutbound
 import fr.husi.ktx.JSONMap
 import fr.husi.ktx.applyDefaultValues
@@ -22,7 +22,7 @@ class MASQUEFmtTest {
 
         val endpoint = buildSingBoxEndpointMASQUEBean(bean)
 
-        assertEquals(SingBoxOptions.TYPE_MASQUE_CLIENT, endpoint.type)
+        assertEquals(SingBoxConstants.TYPE_MASQUE_CLIENT, endpoint.type)
         assertEquals("127.0.0.1", endpoint.server)
         assertEquals(443, endpoint.server_port)
         assertEquals(HttpVersion.HTTP_3, endpoint.version)
@@ -118,7 +118,7 @@ class MASQUEFmtTest {
     fun `parseMASQUEEndpoint should detect WARP from individual WARP fields and single address`() {
         val h2Warp = parseMASQUEEndpoint(
             mutableMapOf(
-                "type" to SingBoxOptions.TYPE_MASQUE_CLIENT,
+                "type" to SingBoxConstants.TYPE_MASQUE_CLIENT,
                 "server" to "162.159.198.2",
                 "server_port" to 443L,
                 "http2_connect_mode" to "plain",
@@ -176,6 +176,7 @@ class MASQUEFmtTest {
         assertEquals("x-token:abc", bean.headers)
         assertEquals(HttpVersion.HTTP_2, bean.httpVersion)
         assertTrue(bean.disableVersionFallback)
+        assertEquals("5m", bean.connectionRotationInterval)
         assertFalse(bean.warp)
         assertEquals("192.0.2.2/32\n2001:db8::2/128", bean.localAddress)
         assertEquals(1400, bean.mtu)
@@ -188,8 +189,8 @@ class MASQUEFmtTest {
         assertEquals("client-cert", bean.clientCert)
         assertEquals("client-key-a\nclient-key-b", bean.clientKey)
         assertEquals("sha-a\nsha-b", bean.certPublicKeySha256)
-        assertEquals(SingBoxOptions.FINGERPRINT_CHROME, bean.utlsFingerprint)
-        assertEquals(SingBoxOptions.TLS_FRAGMENT_SEGMENT, bean.tlsFragment)
+        assertEquals(SingBoxConstants.FINGERPRINT_CHROME, bean.utlsFingerprint)
+        assertEquals(SingBoxConstants.TLS_FRAGMENT_SEGMENT, bean.tlsFragment)
         assertEquals("200ms", bean.tlsFragmentFallbackDelay)
         assertEquals("spoof.example.com", bean.tlsSpoof)
         assertEquals("wrong-checksum", bean.tlsSpoofMethod)
@@ -202,7 +203,7 @@ class MASQUEFmtTest {
     fun `parseMASQUEEndpoint should use HTTP 3 when version is absent or zero`() {
         val absent = parseMASQUEEndpoint(
             mutableMapOf(
-                "type" to SingBoxOptions.TYPE_MASQUE_CLIENT,
+                "type" to SingBoxConstants.TYPE_MASQUE_CLIENT,
                 "server" to "example.com",
                 "server_port" to 443L,
             ),
@@ -212,7 +213,7 @@ class MASQUEFmtTest {
 
         val zero = parseMASQUEEndpoint(
             mutableMapOf(
-                "type" to SingBoxOptions.TYPE_MASQUE_CLIENT,
+                "type" to SingBoxConstants.TYPE_MASQUE_CLIENT,
                 "server" to "example.com",
                 "server_port" to 443L,
                 "version" to 0L,
@@ -252,6 +253,7 @@ class MASQUEFmtTest {
             headers = "x-token:abc"
             httpVersion = HttpVersion.HTTP_2
             disableVersionFallback = true
+            connectionRotationInterval = "5m"
             enableTLS = true
             localAddress = "192.0.2.2/32\n2001:db8::2/128"
             mtu = 1400
@@ -263,8 +265,8 @@ class MASQUEFmtTest {
             clientCert = "client-cert"
             clientKey = "client-key-a\nclient-key-b"
             certPublicKeySha256 = "sha-a\nsha-b"
-            utlsFingerprint = SingBoxOptions.FINGERPRINT_CHROME
-            tlsFragment = SingBoxOptions.TLS_FRAGMENT_SEGMENT
+            utlsFingerprint = SingBoxConstants.FINGERPRINT_CHROME
+            tlsFragment = SingBoxConstants.TLS_FRAGMENT_SEGMENT
             tlsFragmentFallbackDelay = "200ms"
             tlsSpoof = "spoof.example.com"
             tlsSpoofMethod = "wrong-checksum"
@@ -286,6 +288,7 @@ class MASQUEFmtTest {
         assertEquals(source.headers, restored.headers)
         assertEquals(source.httpVersion, restored.httpVersion)
         assertEquals(source.disableVersionFallback, restored.disableVersionFallback)
+        assertEquals(source.connectionRotationInterval, restored.connectionRotationInterval)
         assertEquals(source.warp, restored.warp)
         assertEquals(source.enableTLS, restored.enableTLS)
         assertEquals(source.localAddress, restored.localAddress)
@@ -320,6 +323,7 @@ class MASQUEFmtTest {
             headers = "x-token:abc"
             httpVersion = HttpVersion.HTTP_2
             disableVersionFallback = true
+            connectionRotationInterval = "10m"
             enableTLS = false
             localAddress = "172.16.0.2/32\n2606:4700:110::2/128"
             mtu = 1400
@@ -327,10 +331,10 @@ class MASQUEFmtTest {
             alpn = "h2"
             certificates = "cert-a"
             certPublicKeySha256 = "sha-a"
-            utlsFingerprint = SingBoxOptions.FINGERPRINT_FIREFOX
+            utlsFingerprint = SingBoxConstants.FINGERPRINT_FIREFOX
             allowInsecure = true
             disableSNI = true
-            tlsFragment = SingBoxOptions.TLS_FRAGMENT_DISORDER
+            tlsFragment = SingBoxConstants.TLS_FRAGMENT_DISORDER
             tlsFragmentFallbackDelay = "200ms"
             ech = true
             echConfig = "cfg-1"
@@ -352,6 +356,7 @@ class MASQUEFmtTest {
         assertEquals(source.headers, restored.headers)
         assertEquals(HttpVersion.HTTP_2, restored.httpVersion)
         assertTrue(restored.disableVersionFallback)
+        assertEquals("10m", restored.connectionRotationInterval)
         assertFalse(restored.enableTLS)
         assertEquals(source.localAddress, restored.localAddress)
         assertFalse(restored.warp)
@@ -399,8 +404,34 @@ class MASQUEFmtTest {
         assertFalse(bean.warp)
     }
 
+    @Test
+    fun `buildSingBoxEndpointMASQUEBean should omit connection_rotation_interval for HTTP 1`() {
+        val bean = MASQUEBean().apply {
+            serverAddress = "edge.example.com"
+            serverPort = 443
+            httpVersion = HttpVersion.HTTP_1
+            connectionRotationInterval = "5m"
+        }
+
+        val endpoint = buildSingBoxEndpointMASQUEBean(bean)
+
+        assertNull(endpoint.connection_rotation_interval)
+    }
+
+    @Test
+    fun `applyFeatureSettings should copy connectionRotationInterval`() {
+        val source = MASQUEBean().apply {
+            connectionRotationInterval = "15m"
+        }
+        val target = MASQUEBean()
+
+        source.applyFeatureSettings(target)
+
+        assertEquals("15m", target.connectionRotationInterval)
+    }
+
     private fun fullEndpoint(version: Long): JSONMap = mutableMapOf(
-        "type" to SingBoxOptions.TYPE_MASQUE_CLIENT,
+        "type" to SingBoxConstants.TYPE_MASQUE_CLIENT,
         "tag" to "node-a",
         "server" to "edge.example.com",
         "server_port" to 8443L,
@@ -410,6 +441,7 @@ class MASQUEFmtTest {
         "headers" to mutableMapOf<String, Any?>("X-Token" to listOf("abc")),
         "version" to version,
         "disable_version_fallback" to true,
+        "connection_rotation_interval" to "5m",
         "address" to listOf("192.0.2.2/32", "2001:db8::2/128"),
         "mtu" to 1400L,
         "tls" to mutableMapOf(
@@ -424,9 +456,9 @@ class MASQUEFmtTest {
             "certificate_public_key_sha256" to listOf("sha-a", "sha-b"),
             "utls" to mutableMapOf(
                 "enabled" to true,
-                "fingerprint" to SingBoxOptions.FINGERPRINT_CHROME,
+                "fingerprint" to SingBoxConstants.FINGERPRINT_CHROME,
             ),
-            "fragment" to SingBoxOptions.TLS_FRAGMENT_SEGMENT,
+            "fragment" to SingBoxConstants.TLS_FRAGMENT_SEGMENT,
             "fragment_fallback_delay" to "200ms",
             "spoof" to "spoof.example.com",
             "spoof_method" to "wrong-checksum",

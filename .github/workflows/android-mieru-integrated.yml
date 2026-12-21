@@ -38,8 +38,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      LOCAL_RELEASE_SIZE: '52861792'
-      HUSI_UPSTREAM_SHA: 75adf46ee551556f0fb74a05627b756d8baf80d0
+      LOCAL_RELEASE_SIZE: '53320649'
+      HUSI_UPSTREAM_SHA: caa552d5a4c9e8e08376e7f54040fb87346e09c5
     steps:
       - name: Checkout source code
         uses: actions/checkout@v7
@@ -110,7 +110,7 @@ jobs:
             --tests 'fr.husi.fmt.ConfigBuilderTest' --tests 'fr.husi.fmt.hysteria.HysteriaFmtTest' \
             --tests 'fr.husi.database.Room3CompatibilityTest' --tests 'fr.husi.net.*' \
             --tests 'fr.husi.fmt.naive.*' --tests 'fr.husi.fmt.shadowquic.*' --tests 'fr.husi.vpn.*' \
-            --tests 'fr.husi.fmt.*' --tests 'fr.husi.ui.ImportLinkInteractorTest' \
+            --tests 'fr.husi.ui.profile.MieruSettingsViewModelTest' --tests 'fr.husi.fmt.*' --tests 'fr.husi.ui.ImportLinkInteractorTest' \
             --tests 'fr.husi.database.preference.DataStorePreferenceDataStoreBackupTest' \
             --tests 'fr.husi.fmt.plugin.CustomPluginFmtTest' --tests 'fr.husi.ui.profile.CustomPluginSettingsViewModelTest'
       - name: Build embedded Hysteria 2 ARM64

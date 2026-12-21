@@ -19,7 +19,6 @@ import fr.husi.fmt.mieru.MieruBean
 import fr.husi.fmt.mieru.normalizeMieruPort
 import fr.husi.fmt.mieru.validateMieruPort
 import fr.husi.ktx.contentOrUnset
-import fr.husi.ktx.intListN
 import fr.husi.resources.Res
 import fr.husi.resources.compare_arrows
 import fr.husi.resources.directions_boat
@@ -31,6 +30,7 @@ import fr.husi.resources.mtu
 import fr.husi.resources.mux_preference
 import fr.husi.resources.not_set
 import fr.husi.resources.off
+import fr.husi.resources.outbound_default
 import fr.husi.resources.pattern
 import fr.husi.resources.person
 import fr.husi.resources.profile_config
@@ -197,7 +197,7 @@ private fun LazyListScope.mieruSettings(
         }
         ListPreference(
             value = uiState.muxNumber,
-            values = intListN(4),
+            values = listOf(4, 0, 1, 2, 3),
             onValueChange = { viewModel.setMuxNumber(it) },
             title = { Text(stringResource(Res.string.mux_preference)) },
             icon = {
@@ -209,10 +209,11 @@ private fun LazyListScope.mieruSettings(
             },
             summary = {
                 val muxSummary: StringResource = when (uiState.muxNumber) {
-                    0 -> Res.string.off
+                    0 -> Res.string.outbound_default
                     1 -> Res.string.low
                     2 -> Res.string.middle
                     3 -> Res.string.high
+                    4 -> Res.string.off
                     else -> Res.string.not_set
                 }
                 Text(stringResource(muxSummary))
@@ -220,10 +221,11 @@ private fun LazyListScope.mieruSettings(
             type = ListPreferenceType.DROPDOWN_MENU,
             valueToText = {
                 val muxSummary: StringResource = when (it) {
-                    0 -> Res.string.off
+                    0 -> Res.string.outbound_default
                     1 -> Res.string.low
                     2 -> Res.string.middle
                     3 -> Res.string.high
+                    4 -> Res.string.off
                     else -> Res.string.not_set
                 }
                 AnnotatedString(stringResource(muxSummary))

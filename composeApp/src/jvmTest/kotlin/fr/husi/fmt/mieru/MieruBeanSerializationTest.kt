@@ -10,6 +10,29 @@ import kotlin.test.assertEquals
 class MieruBeanSerializationTest {
 
     @Test
+    fun `all multiplexing levels survive binary storage and combined transport URI export`() {
+        for (level in 0..4) {
+            val source = MieruBean().apply {
+                serverAddress = "example.com"
+                serverPort = 4012
+                portRange = "4012-4021"
+                protocol = MieruBean.PROTOCOL_TCP_UDP
+                username = "user"
+                password = "pass"
+                serverMuxNumber = level
+                initializeDefaultValues()
+            }
+            val restored = BeanConverters.deserialize(MieruBean(), BeanConverters.serialize(source))
+            assertEquals(level, restored.serverMuxNumber)
+            assertEquals(level, restored.clone().serverMuxNumber)
+            val imported = parseMieru(restored.toUri())
+            assertEquals(level, imported.serverMuxNumber)
+            assertEquals(source.portRange, imported.portRange)
+            assertEquals(source.protocol, imported.protocol)
+        }
+    }
+
+    @Test
     fun `version 2 payload remains readable`() {
         val version2 = Base64.getDecoder().decode(
             "AgAAAHZfc2VydmVyQWRkcmVz8z3fAABUQ9B2X3VzZXJuYW3ldl9wYXNzd29y5HZfdHJhZ" +

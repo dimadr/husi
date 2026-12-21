@@ -49,6 +49,7 @@ import fr.husi.compose.CapsuleTopBar
 import fr.husi.compose.DropdownMenuSectionHeader
 import fr.husi.compose.DurationTextField
 import fr.husi.compose.IconMaskColors
+import fr.husi.compose.IconMaskShapes
 import fr.husi.compose.ListPreference
 import fr.husi.compose.MapPreference
 import fr.husi.compose.MaskedIcon
@@ -75,7 +76,7 @@ import fr.husi.compose.withNavigation
 import fr.husi.database.RuleEntity
 import fr.husi.database.SagerDatabase
 import fr.husi.fmt.RuleItem
-import fr.husi.fmt.SingBoxOptions
+import fr.husi.fmt.SingBoxConstants
 import fr.husi.ktx.blankAsNull
 import fr.husi.ktx.contentOrUnset
 import fr.husi.ktx.listFilesOrNull
@@ -135,6 +136,7 @@ import fr.husi.resources.pin_drop
 import fr.husi.resources.public_icon
 import fr.husi.resources.push_pin
 import fr.husi.resources.question_mark
+import fr.husi.resources.route
 import fr.husi.resources.route_action
 import fr.husi.resources.route_invert
 import fr.husi.resources.route_name
@@ -542,15 +544,15 @@ private fun RouteSettings(
                     value = uiState.action,
                     onValueChange = { viewModel.setAction(it) },
                     values = buildList {
-                        add(SingBoxOptions.ACTION_ROUTE)
+                        add(SingBoxConstants.ACTION_ROUTE)
                         if (PlatformInfo.isLinux) {
-                            add(SingBoxOptions.ACTION_BYPASS)
+                            add(SingBoxConstants.ACTION_BYPASS)
                         }
-                        add(SingBoxOptions.ACTION_ROUTE_OPTIONS)
-                        add(SingBoxOptions.ACTION_SNIFF)
-                        add(SingBoxOptions.ACTION_RESOLVE)
-                        add(SingBoxOptions.ACTION_HIJACK_DNS)
-                        add(SingBoxOptions.ACTION_REJECT)
+                        add(SingBoxConstants.ACTION_ROUTE_OPTIONS)
+                        add(SingBoxConstants.ACTION_SNIFF)
+                        add(SingBoxConstants.ACTION_RESOLVE)
+                        add(SingBoxConstants.ACTION_HIJACK_DNS)
+                        add(SingBoxConstants.ACTION_REJECT)
                     },
                     title = { Text(stringResource(Res.string.route_action)) },
                     icon = {
@@ -649,9 +651,9 @@ private fun RouteSettings(
                     value = uiState.network,
                     onValueChange = { viewModel.setNetwork(it) },
                     values = listOf(
-                        SingBoxOptions.NetworkTCP,
-                        SingBoxOptions.NetworkUDP,
-                        SingBoxOptions.NetworkICMP,
+                        SingBoxConstants.NetworkTCP,
+                        SingBoxConstants.NetworkUDP,
+                        SingBoxConstants.NetworkICMP,
                     ),
                     title = { Text("network") },
                     icon = {
@@ -722,10 +724,10 @@ private fun RouteSettings(
                     summary = { Text(contentOrUnset(uiState.client)) },
                     valueToText = { it },
                     textField = { state, onOk ->
-                        MultilineTextField(state, onOk)
+                        ClientAutoCompleteTextField(state, onOk)
                     },
                 )
-                val showWifi = uiState.networkType.contains(SingBoxOptions.NETWORK_TYPE_WIFI)
+                val showWifi = uiState.networkType.contains(SingBoxConstants.NETWORK_TYPE_WIFI)
                 if (showWifi) {
                     TextFieldPreference(
                         value = uiState.ssid,
@@ -815,7 +817,7 @@ private fun RouteSettings(
             }
 
             when (uiState.action) {
-                "", SingBoxOptions.ACTION_ROUTE -> {
+                "", SingBoxConstants.ACTION_ROUTE -> {
                     item(KEY_ACTION_OPTIONS) {
                         PreferenceCategory(text = { Text(stringResource(Res.string.menu_route)) })
                     }
@@ -856,9 +858,9 @@ private fun RouteSettings(
                     }
                 }
 
-                SingBoxOptions.ACTION_BYPASS -> {
+                SingBoxConstants.ACTION_BYPASS -> {
                     item(KEY_ACTION_OPTIONS) {
-                        PreferenceCategory(text = { Text(SingBoxOptions.ACTION_BYPASS) })
+                        PreferenceCategory(text = { Text(SingBoxConstants.ACTION_BYPASS) })
                     }
                     preferenceGroup {
                         ListPreference(
@@ -897,7 +899,7 @@ private fun RouteSettings(
                     }
                 }
 
-                SingBoxOptions.ACTION_ROUTE_OPTIONS -> {
+                SingBoxConstants.ACTION_ROUTE_OPTIONS -> {
                     item(KEY_ACTION_OPTIONS) {
                         PreferenceCategory(text = { Text(stringResource(Res.string.route_options)) })
                     }
@@ -952,7 +954,7 @@ private fun RouteSettings(
                             onValueChange = { viewModel.setTlsFragmentFallbackDelay(it) },
                             title = { Text(stringResource(Res.string.tls_fragment_fallback_delay)) },
                             textToValue = { it },
-                            enabled = uiState.tlsFragment == SingBoxOptions.TLS_FRAGMENT_SEGMENT,
+                            enabled = uiState.tlsFragment == SingBoxConstants.TLS_FRAGMENT_SEGMENT,
                             icon = {
                                 MaskedIcon(
                                     Res.drawable.hourglass_top,
@@ -999,20 +1001,32 @@ private fun RouteSettings(
                     }
                 }
 
-                SingBoxOptions.ACTION_RESOLVE -> {
+                SingBoxConstants.ACTION_RESOLVE -> {
                     item(KEY_ACTION_OPTIONS) {
                         PreferenceCategory(text = { Text("Resolve") })
                     }
                     preferenceGroup {
+                        SwitchPreference(
+                            value = uiState.resolveRouteOnly,
+                            onValueChange = { viewModel.setResolveRouteOnly(it) },
+                            title = { Text("Route Only") },
+                            icon = {
+                                MaskedIcon(
+                                    Res.drawable.route,
+                                    color = IconMaskColors.IconLightGreen,
+                                    shape = IconMaskShapes.route(),
+                                )
+                            },
+                        )
                         ListPreference(
                             value = uiState.resolveStrategy,
                             onValueChange = { viewModel.setResolveStrategy(it) },
                             values = listOf(
                                 "",
-                                SingBoxOptions.STRATEGY_PREFER_IPV6,
-                                SingBoxOptions.STRATEGY_PREFER_IPV4,
-                                SingBoxOptions.STRATEGY_IPV4_ONLY,
-                                SingBoxOptions.STRATEGY_IPV6_ONLY,
+                                SingBoxConstants.STRATEGY_PREFER_IPV6,
+                                SingBoxConstants.STRATEGY_PREFER_IPV4,
+                                SingBoxConstants.STRATEGY_IPV4_ONLY,
+                                SingBoxConstants.STRATEGY_IPV6_ONLY,
                             ),
                             title = { Text("Resolve Strategy") },
                             icon = {
@@ -1078,7 +1092,7 @@ private fun RouteSettings(
                     }
                 }
 
-                SingBoxOptions.ACTION_SNIFF -> {
+                SingBoxConstants.ACTION_SNIFF -> {
                     item(KEY_ACTION_OPTIONS) {
                         PreferenceCategory(text = { Text(stringResource(Res.string.sniff)) })
                     }
@@ -1136,23 +1150,34 @@ private fun RouteSettings(
 }
 
 private val networkTypes = listOf(
-    SingBoxOptions.NETWORK_TYPE_WIFI,
-    SingBoxOptions.NETWORK_TYPE_CELLULAR,
-    SingBoxOptions.NETWORK_TYPE_ETHERNET,
-    SingBoxOptions.NETWORK_TYPE_OTHER,
+    SingBoxConstants.NETWORK_TYPE_WIFI,
+    SingBoxConstants.NETWORK_TYPE_CELLULAR,
+    SingBoxConstants.NETWORK_TYPE_ETHERNET,
+    SingBoxConstants.NETWORK_TYPE_OTHER,
 )
 
-private val sniffers = listOf(
-    SingBoxOptions.SNIFF_HTTP,
-    SingBoxOptions.SNIFF_TLS,
-    SingBoxOptions.SNIFF_QUIC,
-    SingBoxOptions.SNIFF_STUN,
-    SingBoxOptions.SNIFF_DNS,
-    SingBoxOptions.SNIFF_BITTORRENT,
-    SingBoxOptions.SNIFF_DTLS,
-    SingBoxOptions.SNIFF_SSH,
-    SingBoxOptions.SNIFF_RDP,
-    SingBoxOptions.SNIFF_NTP,
+internal val sniffers = listOf(
+    SingBoxConstants.SNIFF_HTTP,
+    SingBoxConstants.SNIFF_TLS,
+    SingBoxConstants.SNIFF_QUIC,
+    SingBoxConstants.SNIFF_STUN,
+    SingBoxConstants.SNIFF_DNS,
+    SingBoxConstants.SNIFF_WIREGUARD,
+    SingBoxConstants.SNIFF_TAILSCALE_DISCO,
+    SingBoxConstants.SNIFF_BITTORRENT,
+    SingBoxConstants.SNIFF_DTLS,
+    SingBoxConstants.SNIFF_SSH,
+    SingBoxConstants.SNIFF_RDP,
+    SingBoxConstants.SNIFF_NTP,
+)
+
+internal val clients = listOf(
+    SingBoxConstants.CLIENT_CHROMIUM,
+    SingBoxConstants.CLIENT_SAFARI,
+    SingBoxConstants.CLIENT_FIREFOX,
+    SingBoxConstants.CLIENT_QUIC_GO,
+    SingBoxConstants.CLIENT_TAILSCALE,
+    SingBoxConstants.CLIENT_UNKNOWN,
 )
 
 internal data class SelectedLine(
@@ -1193,6 +1218,71 @@ internal fun selectedLine(text: String, selection: TextRange): SelectedLine? {
         cursor = cursor,
         raw = text.substring(start, end),
     )
+}
+
+@Composable
+private fun ClientAutoCompleteTextField(
+    state: TextFieldState,
+    onOk: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val text = state.text.toString()
+    val selection = state.selection
+    val token = remember(text, selection) {
+        if (text.isEmpty()) {
+            null
+        } else {
+            selectedLine(text, selection)?.clientSuggestionToken()
+        }
+    }
+    val suggestions = remember(token) {
+        token?.let { findClientSuggestions(it.prefix) }.orEmpty()
+    }
+
+    AutoCompleteTextField(
+        state = state,
+        onOk = onOk,
+        suggestions = suggestions,
+        onChooseSuggestion = { suggestion ->
+            val currentToken = selectedLine(state.text.toString(), state.selection)
+                ?.clientSuggestionToken()
+                ?: return@AutoCompleteTextField
+            state.edit {
+                replace(currentToken.replaceStart, currentToken.replaceEnd, suggestion)
+                this.selection = TextRange(currentToken.replaceStart + suggestion.length)
+            }
+        },
+        modifier = modifier,
+        displaySuggestion = { it },
+    )
+}
+
+internal data class ClientSuggestionToken(
+    val replaceStart: Int,
+    val replaceEnd: Int,
+    val prefix: String,
+)
+
+internal fun SelectedLine.clientSuggestionToken(): ClientSuggestionToken? {
+    if (cursor < start + text.length) return null
+
+    val delimiterIndex = text.lastIndexOf(',')
+    var prefixStart = if (delimiterIndex >= 0) delimiterIndex + 1 else 0
+    while (prefixStart < text.length && text[prefixStart].isWhitespace()) {
+        prefixStart++
+    }
+
+    return ClientSuggestionToken(
+        replaceStart = start + prefixStart,
+        replaceEnd = start + text.length,
+        prefix = text.substring(prefixStart),
+    )
+}
+
+internal fun findClientSuggestions(prefix: String): List<String> {
+    return clients.filter {
+        it.startsWith(prefix, ignoreCase = true) && !it.equals(prefix, ignoreCase = true)
+    }
 }
 
 @Composable

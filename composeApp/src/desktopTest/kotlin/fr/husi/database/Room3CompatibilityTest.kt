@@ -6,7 +6,7 @@ import androidx.room3.withWriteTransaction
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import fr.husi.fmt.BeanConverters
-import fr.husi.fmt.SingBoxOptions
+import fr.husi.fmt.SingBoxConstants
 import fr.husi.fmt.mieru.MieruBean
 import fr.husi.fmt.socks.SOCKSBean
 import fr.husi.fmt.sstp.SSTPBean
@@ -121,6 +121,7 @@ class Room3CompatibilityTest {
             val mieru = MieruBean().apply {
                 serverAddress = "2001:db8::40"
                 protocol = MieruBean.PROTOCOL_TCP_UDP
+                serverMuxNumber = 2
                 portRange = "4012-4021"
                 username = "user"
                 password = "password"
@@ -170,6 +171,7 @@ class Room3CompatibilityTest {
                 assertEquals("4012-4021", restoredMieru.portRange)
                 assertEquals(MieruBean.PROTOCOL_TCP_UDP, restoredMieru.protocol)
                 assertEquals(1380, restoredMieru.mtu)
+                assertEquals(2, restoredMieru.serverMuxNumber)
                 assertContentEquals(profileBytes, BeanConverters.serialize(restoredMieru))
                 val server = assertNotNull(database.remoteServerDao().getById(7L))
                 assertEquals("saved-token", server.secret)
@@ -236,10 +238,21 @@ class Room3CompatibilityTest {
                 .build()
             try {
                 val rules = database.rulesDao().allRules().first().associateBy { it.id }
-                assertEquals(SingBoxOptions.TLS_FRAGMENT_SEGMENT, rules.getValue(1L).tlsFragment)
+                assertEquals(SingBoxConstants.TLS_FRAGMENT_SEGMENT, rules.getValue(1L).tlsFragment)
                 assertEquals("250ms", rules.getValue(1L).tlsFragmentFallbackDelay)
-                assertEquals(SingBoxOptions.TLS_FRAGMENT_RECORD, rules.getValue(2L).tlsFragment)
+                assertEquals(SingBoxConstants.TLS_FRAGMENT_RECORD, rules.getValue(2L).tlsFragment)
                 assertEquals("", rules.getValue(3L).tlsFragment)
+                assertEquals(false, rules.getValue(1L).resolveRouteOnly)
+
+                val resolveRuleId = database.rulesDao().createRule(
+                    RuleEntity(
+                        name = "resolve-route-only",
+                        enabled = true,
+                        action = SingBoxConstants.ACTION_RESOLVE,
+                        resolveRouteOnly = true,
+                    ),
+                )
+                assertTrue(assertNotNull(database.rulesDao().getById(resolveRuleId)).resolveRouteOnly)
 
                 val group = ProxyGroup(name = "sstp-group")
                 group.id = database.groupDao().createGroup(group)

@@ -3,6 +3,7 @@ package fr.husi.fmt.http
 import fr.husi.fmt.BeanConverters
 import fr.husi.fmt.FmtTestConstant
 import fr.husi.fmt.HttpVersion
+import fr.husi.fmt.SingBoxConstants
 import fr.husi.fmt.SingBoxOptions
 import fr.husi.fmt.v2ray.StandardV2RayBean
 import fr.husi.fmt.v2ray.buildSingBoxOutboundStandardV2RayBean
@@ -158,12 +159,14 @@ class HttpFmtTest {
             "server_port" to 443L,
             "version" to 3L,
             "disable_version_fallback" to true,
+            "connection_rotation_interval" to "5m",
         )
 
         val bean = parseHttpOutbound(json)
 
         assertEquals(HttpVersion.HTTP_3, bean.httpVersion)
         assertTrue(bean.disableVersionFallback)
+        assertEquals("5m", bean.connectionRotationInterval)
     }
 
     @Test
@@ -270,6 +273,7 @@ class HttpFmtTest {
             security = "tls"
             httpVersion = HttpVersion.HTTP_2
             disableVersionFallback = true
+            connectionRotationInterval = "5m"
             host = "cdn.example.com"
             path = "/proxy"
         }
@@ -278,13 +282,31 @@ class HttpFmtTest {
             buildSingBoxOutboundStandardV2RayBean(bean),
         )
 
-        assertEquals(SingBoxOptions.TYPE_HTTP, outbound.type)
+        assertEquals(SingBoxConstants.TYPE_HTTP, outbound.type)
         assertEquals("user", outbound.username)
         assertEquals("pass", outbound.password)
         assertEquals(HttpVersion.HTTP_2, outbound.version)
         assertEquals(true, outbound.disable_version_fallback)
+        assertEquals("5m", outbound.connection_rotation_interval)
         assertNull(outbound.path)
         assertNull(outbound.headers)
+    }
+
+    @Test
+    fun `buildSingBoxOutboundStandardV2RayBean should omit connection_rotation_interval for HTTP 1`() = runTest {
+        val bean = HttpBean().apply {
+            serverAddress = "example.com"
+            serverPort = 443
+            security = "tls"
+            httpVersion = HttpVersion.HTTP_1
+            connectionRotationInterval = "5m"
+        }
+
+        val outbound = assertIs<SingBoxOptions.Outbound_HTTPOptions>(
+            buildSingBoxOutboundStandardV2RayBean(bean),
+        )
+
+        assertNull(outbound.connection_rotation_interval)
     }
 
     @Test
@@ -292,6 +314,7 @@ class HttpFmtTest {
         val source = HttpBean().apply {
             httpVersion = HttpVersion.HTTP_3
             disableVersionFallback = true
+            connectionRotationInterval = "10m"
             host = "cdn.example.com"
         }
 
@@ -299,6 +322,7 @@ class HttpFmtTest {
 
         assertEquals(HttpVersion.HTTP_3, restored.httpVersion)
         assertTrue(restored.disableVersionFallback)
+        assertEquals("10m", restored.connectionRotationInterval)
         assertEquals("cdn.example.com", restored.host)
     }
 
@@ -321,29 +345,30 @@ class HttpFmtTest {
         assertEquals("legacy", bean.name)
         assertEquals(HttpVersion.HTTP_1, bean.httpVersion)
         assertFalse(bean.disableVersionFallback)
+        assertEquals("", bean.connectionRotationInterval)
     }
 
     @Test
     fun `parseHttpOutbound should map TLS fragment and spoof fields`() {
         val bean = parseHttpOutbound(
             mutableMapOf(
-                "type" to SingBoxOptions.TYPE_HTTP,
+                "type" to SingBoxConstants.TYPE_HTTP,
                 "server" to "example.com",
                 "server_port" to 443L,
                 "tls" to mutableMapOf(
                     "enabled" to true,
-                    "fragment" to SingBoxOptions.TLS_FRAGMENT_SEGMENT,
+                    "fragment" to SingBoxConstants.TLS_FRAGMENT_SEGMENT,
                     "fragment_fallback_delay" to "250ms",
                     "spoof" to "spoof.example.com",
-                    "spoof_method" to SingBoxOptions.TLS_SPOOF_WRONG_CHECKSUM,
+                    "spoof_method" to SingBoxConstants.TLS_SPOOF_WRONG_CHECKSUM,
                 ),
             ),
         )
 
-        assertEquals(SingBoxOptions.TLS_FRAGMENT_SEGMENT, bean.fragment)
+        assertEquals(SingBoxConstants.TLS_FRAGMENT_SEGMENT, bean.fragment)
         assertEquals("250ms", bean.fragmentFallbackDelay)
         assertEquals("spoof.example.com", bean.tlsSpoof)
-        assertEquals(SingBoxOptions.TLS_SPOOF_WRONG_CHECKSUM, bean.tlsSpoofMethod)
+        assertEquals(SingBoxConstants.TLS_SPOOF_WRONG_CHECKSUM, bean.tlsSpoofMethod)
     }
 
     /** Writes what [HttpBean.serialize] emitted before the HTTP version fields replaced udpOverTcp. */
