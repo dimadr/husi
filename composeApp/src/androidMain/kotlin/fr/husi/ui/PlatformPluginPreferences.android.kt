@@ -27,6 +27,7 @@ import fr.husi.compose.IconMaskColors
 import fr.husi.compose.IconMaskShapes
 import fr.husi.compose.MaskedIcon
 import fr.husi.compose.Preference
+import fr.husi.compose.PreferenceType
 import fr.husi.compose.ScrollableDialog
 import fr.husi.compose.SimpleIconButton
 import fr.husi.compose.TextButton
@@ -76,29 +77,33 @@ internal actual fun LazyListScope.platformPluginPreferences(
     isCustomPluginPrefixEnabled: Boolean,
     needRestart: () -> Unit,
 ) {
-    preferenceGroup(key = "approved_custom_plugins") {
-        ApprovedCustomPluginsPreference()
+    preferenceGroup {
+        item(DataStore.approvedCustomPluginIds.key, PreferenceType.PREFERENCE) {
+            ApprovedCustomPluginsPreference()
+        }
     }
     if (!isCustomPluginPrefixEnabled) return
-    preferenceGroup(key = "custom_plugin_prefix") {
-        val value by DataStore.customPluginPrefix.collectAsStateWithLifecycle()
-        TextFieldPreference(
-            value = value,
-            onValueChange = {
-                DataStore.customPluginPrefix.setBlocking(it)
-                needRestart()
-            },
-            title = { Text(stringResource(Res.string.custom_plugin_prefix)) },
-            textToValue = { it },
-            icon = {
-                MaskedIcon(
-                    Res.drawable.copyright,
-                    color = IconMaskColors.IconCoral,
-                )
-            },
-            summary = { Text(stringResource(Res.string.custom_plugin_prefix_summary)) },
-            valueToText = { it },
-        )
+    preferenceGroup {
+        item(DataStore.customPluginPrefix.key, PreferenceType.TEXT_FIELD) {
+            val value by DataStore.customPluginPrefix.collectAsStateWithLifecycle()
+            TextFieldPreference(
+                value = value,
+                onValueChange = {
+                    DataStore.customPluginPrefix.setBlocking(it)
+                    needRestart()
+                },
+                title = { Text(stringResource(Res.string.custom_plugin_prefix)) },
+                textToValue = { it },
+                icon = {
+                    MaskedIcon(
+                        Res.drawable.copyright,
+                        color = IconMaskColors.IconCoral,
+                    )
+                },
+                summary = { Text(stringResource(Res.string.custom_plugin_prefix_summary)) },
+                valueToText = { it },
+            )
+        }
     }
 }
 

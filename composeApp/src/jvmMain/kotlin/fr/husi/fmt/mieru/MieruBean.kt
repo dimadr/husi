@@ -3,11 +3,14 @@ package fr.husi.fmt.mieru
 import kotlinx.serialization.Serializable as KxsSerializable
 import fr.husi.fmt.AbstractBean
 import fr.husi.fmt.BeanConverters
+import fr.husi.fmt.ValidateResult
 import fr.husi.io.BinaryInput
 import fr.husi.io.BinaryOutput
 import fr.husi.platform.PlatformInfo
 import fr.husi.ktx.wrapIPV6Host
 import kotlinx.serialization.Transient
+import fr.husi.resources.Res
+import fr.husi.resources.warn_mieru_udp
 
 @KxsSerializable
 class MieruBean : AbstractBean() {
@@ -58,6 +61,16 @@ class MieruBean : AbstractBean() {
             serverPort = port.start
             finalPort = port.start
         }
+    }
+
+    override fun isInsecure(): ValidateResult {
+        val result = super.isInsecure()
+        if (shouldReturnFromInsecureCheck(result)) return result
+
+        if (usesUdp(protocol.uppercase())) {
+            return ValidateResult.Insecure(Res.string.warn_mieru_udp)
+        }
+        return ValidateResult.Secure.Continue
     }
 
     override fun serialize(output: BinaryOutput) {

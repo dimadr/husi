@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -88,6 +89,7 @@ import fr.husi.ui.OpenProfilePicker
 import fr.husi.ui.stringOrRes
 import io.github.oikvpqya.compose.fastscroller.rememberScrollbarAdapter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -107,6 +109,7 @@ fun ProfileEditorScreen(
     onOpenProfileSelect: OpenProfilePicker,
     onOpenConfigEditor: (NavRoutes.ConfigEditor) -> Unit,
     onOpenSIP003Editor: (NavRoutes.SIP003Editor) -> Unit,
+    onOpenWireGuardPeerEditor: (NavRoutes.WireGuardPeerEditor) -> Unit,
     onResult: (updated: Boolean) -> Unit,
 ) {
     when (type) {
@@ -223,6 +226,7 @@ fun ProfileEditorScreen(
             isSubscription = isSubscription,
             onResult = onResult,
             onOpenConfigEditor = onOpenConfigEditor,
+            onOpenWireGuardPeerEditor = onOpenWireGuardPeerEditor,
         )
 
         ProxyEntity.TYPE_OPENCONNECT -> OpenConnectSettingsScreen(
@@ -265,6 +269,10 @@ fun ProfileEditorScreen(
             isSubscription = isSubscription,
             onResult = onResult,
             onOpenConfigEditor = onOpenConfigEditor,
+        )
+
+        ProxyEntity.TYPE_NETBIRD -> NetBirdSettingsScreen(
+            profileId, isSubscription, onResult, onOpenConfigEditor,
         )
 
         ProxyEntity.TYPE_TAILCAT -> TailcatSettingsScreen(
@@ -339,6 +347,20 @@ internal fun <T : AbstractBean> ProfileSettingsScreenScaffold(
     ) -> Unit,
 ) {
     val isDirty by viewModel.isDirty.collectAsState()
+    val scope = rememberCoroutineScope()
+    var saving by remember { mutableStateOf(false) }
+    fun trySave() {
+        if (saving) return
+        saving = true
+        scope.launch {
+            try {
+                if (viewModel.trySave()) onResult(true)
+            } finally {
+                saving = false
+            }
+        }
+    }
+
     var showBackAlert by remember { mutableStateOf(false) }
     var showGenericAlert by remember { mutableStateOf<ProfileEditorUiEvent.Alert?>(null) }
     var showMoveDialog by remember { mutableStateOf(false) }
@@ -406,10 +428,7 @@ internal fun <T : AbstractBean> ProfileSettingsScreenScaffold(
                         SimpleIconButton(
                             imageVector = vectorResource(Res.drawable.done),
                             contentDescription = stringResource(Res.string.apply),
-                            onClick = {
-                                viewModel.save()
-                                onResult(true)
-                            },
+                            onClick = ::trySave,
                         )
                     }
 
@@ -511,8 +530,8 @@ internal fun <T : AbstractBean> ProfileSettingsScreenScaffold(
         onDismissRequest = { showBackAlert = false },
         confirmButton = {
             TextButton(stringResource(Res.string.ok)) {
-                viewModel.save()
-                onResult(true)
+                showBackAlert = false
+                trySave()
             }
         },
         dismissButton = {

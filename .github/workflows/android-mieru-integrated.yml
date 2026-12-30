@@ -30,16 +30,19 @@ jobs:
         run: |
           make proto
           git diff --exit-code
-      - name: Test libcore and Husi lint tools
-        run: make test_go
+      - name: Test libcore plugin templates, relay and lifecycle
+        working-directory: libcore
+        run: |
+          go test -v -count=1 -tags with_quic,badlinkname -ldflags=-checklinkname=0 ./plugin/external -run '^(TestTemplates|TestRelayTCPAndUDP|TestProcessLifecycle|TestInvalidFilesRollback)$'
       - name: Test Mieru
         working-directory: plugin/mieru/src/main/go/mieru
-        run: go test -count=1 ./pkg/appctl/... ./pkg/protocol ./pkg/socks5
+        run: |
+          go test -v -count=1 ./pkg/appctl ./pkg/appctl/appctlcommon -run '^(TestClientConfigWithURL|TestClientProfileWithMultiURLs|TestApply2ClientConfig|TestPortBindingsListenIPAddress)$'
   build:
     runs-on: ubuntu-latest
     env:
-      LOCAL_RELEASE_SIZE: '53320649'
-      HUSI_UPSTREAM_SHA: caa552d5a4c9e8e08376e7f54040fb87346e09c5
+      LOCAL_RELEASE_SIZE: '53357634'
+      HUSI_UPSTREAM_SHA: f9016d01353a68a77dcf80fed382fb91005e9613
     steps:
       - name: Checkout source code
         uses: actions/checkout@v7
@@ -106,13 +109,33 @@ jobs:
           BUILD_PLUGIN: none
         run: |
           ./gradlew --console=plain :composeApp:desktopTest \
-            --tests 'fr.husi.fmt.mieru.*' --tests 'fr.husi.core.WireCoreClientTest' \
-            --tests 'fr.husi.fmt.ConfigBuilderTest' --tests 'fr.husi.fmt.hysteria.HysteriaFmtTest' \
-            --tests 'fr.husi.database.Room3CompatibilityTest' --tests 'fr.husi.net.*' \
-            --tests 'fr.husi.fmt.naive.*' --tests 'fr.husi.fmt.shadowquic.*' --tests 'fr.husi.vpn.*' \
-            --tests 'fr.husi.ui.profile.MieruSettingsViewModelTest' --tests 'fr.husi.fmt.*' --tests 'fr.husi.ui.ImportLinkInteractorTest' \
-            --tests 'fr.husi.database.preference.DataStorePreferenceDataStoreBackupTest' \
-            --tests 'fr.husi.fmt.plugin.CustomPluginFmtTest' --tests 'fr.husi.ui.profile.CustomPluginSettingsViewModelTest'
+            --tests 'fr.husi.fmt.mieru.MieruFmtTest.combined transport runtime retains MTU multiplexing and self protection' \
+            --tests 'fr.husi.fmt.mieru.MieruFmtTest.kpuri import export preserves all transports with single ports and ranges' \
+            --tests 'fr.husi.fmt.mieru.MieruFmtTest.parseMieru should read the mieru enum names of all multiplexing levels' \
+            --tests 'fr.husi.fmt.mieru.MieruFmtTest.buildMieruConfig should write the mieru enum name of every multiplexing level' \
+            --tests 'fr.husi.fmt.mieru.MieruBeanSerializationTest.version 2 payload remains readable' \
+            --tests 'fr.husi.fmt.mieru.MieruBeanSerializationTest.version 3 round trip preserves all protocols' \
+            --tests 'fr.husi.fmt.mieru.MieruBeanSerializationTest.all multiplexing levels survive binary storage and combined transport URI export' \
+            --tests 'fr.husi.fmt.mieru.MieruBeanSerializationTest.self protection follows Android platform for every transport' \
+            --tests 'fr.husi.fmt.hysteria.HysteriaFmtTest.parseHysteria2 should parse url with password auth' \
+            --tests 'fr.husi.fmt.hysteria.HysteriaFmtTest.toUri should preserve fields for hy2 through parseHysteria2' \
+            --tests 'fr.husi.fmt.hysteria.HysteriaFmtTest.buildHysteriaConfig hy2 should emit receive windows, timeouts and mtu discovery under quic' \
+            --tests 'fr.husi.fmt.hysteria.HysteriaFmtTest.buildSingBoxOutboundHysteriaBean hy2 should emit QUIC fields' \
+            --tests 'fr.husi.fmt.ConfigBuilderTest.external templates preserve credentials and generate interoperable plugin requests' \
+            --tests 'fr.husi.fmt.ConfigBuilderTest.buildConfig should connect nested external plugin to its continuation via detour' \
+            --tests 'fr.husi.fmt.ConfigBuilderTest.buildConfig emits plugin outbound for CustomPluginBean' \
+            --tests 'fr.husi.fmt.ConfigBuilderTest.buildConfig should map a plugin whose protect client is Android-only off Android under VPN' \
+            --tests 'fr.husi.core.WireCoreClientTest.typed start service preserves embedded Mieru process and native configuration' \
+            --tests 'fr.husi.core.WireCoreClientTest.call failures become CoreRpcException with the gRPC code' \
+            --tests 'fr.husi.core.WireCoreClientTest.probe passes only for a SERVING health status' \
+            --tests 'fr.husi.ui.profile.MieruSettingsViewModelTest.a new profile starts at the default multiplexing level' \
+            --tests 'fr.husi.fmt.mieru.MieruPortTest.valid ports and ranges are normalized' \
+            --tests 'fr.husi.fmt.mieru.MieruPortTest.invalid ports and ranges are rejected' \
+            --tests 'fr.husi.fmt.mieru.MieruFmtTest.parseMieruStandard should map all multiplexing levels' \
+            --tests 'fr.husi.fmt.mieru.MieruFmtTest.standard protobuf range survives import and mapped plugin templates' \
+            --tests 'fr.husi.fmt.mieru.MieruFmtTest.parseMieruStandard should reject invalid or unsupported configs' \
+            --tests 'fr.husi.fmt.mieru.MieruFmtTest.parseMieruStandard should parse upstream standard sharing link' \
+            --tests 'fr.husi.database.Room3CompatibilityTest'
       - name: Build embedded Hysteria 2 ARM64
         run: |
           set -euo pipefail

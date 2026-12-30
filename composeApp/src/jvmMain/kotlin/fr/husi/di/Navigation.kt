@@ -25,6 +25,7 @@ import fr.husi.ui.jsoneditor.ConfigEditScreen
 import fr.husi.ui.profile.ProfileEditorResult
 import fr.husi.ui.profile.ProfileEditorScreen
 import fr.husi.ui.profile.SIP003EditorScreen
+import fr.husi.ui.profile.WireGuardPeerEditorScreen
 import fr.husi.ui.remote.RemoteControlScreen
 import fr.husi.ui.remote.RemoteServerEditScreen
 import fr.husi.ui.settings.SettingsPageScreen
@@ -40,6 +41,9 @@ import fr.husi.ui.tools.NetworkQualityScreen
 import fr.husi.ui.tools.NetworkScreen
 import fr.husi.ui.tools.RuleSetMatchScreen
 import fr.husi.ui.tools.StunScreen
+import fr.husi.ui.vpn.NetBirdExitNodeScreen
+import fr.husi.ui.vpn.NetBirdNetworksScreen
+import fr.husi.ui.vpn.NetBirdPeerScreen
 import fr.husi.ui.vpn.VpnEndpointScreen
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.core.module.dsl.scopedOf
@@ -172,6 +176,40 @@ internal val commonNavigationModule = module {
             VpnEndpointScreen(
                 endpointTag = route.endpointTag,
                 onBackPress = navigator::popBackStack,
+                onOpenNetBirdPeer = { publicKey ->
+                    navigator.navigateTo(NavRoutes.NetBird.Peer(route.endpointTag, publicKey))
+                },
+                onOpenNetBirdExitNode = {
+                    navigator.navigateTo(NavRoutes.NetBird.ExitNodePicker(route.endpointTag))
+                },
+                onOpenNetBirdNetworks = {
+                    navigator.navigateTo(NavRoutes.NetBird.Networks(route.endpointTag))
+                },
+            )
+        }
+
+        navigation<NavRoutes.NetBird.Peer> { route ->
+            val navigator = LocalNavigator.current
+            NetBirdPeerScreen(
+                endpointTag = route.endpointTag,
+                publicKey = route.publicKey,
+                onBackPress = navigator::popBackStack,
+            )
+        }
+
+        navigation<NavRoutes.NetBird.ExitNodePicker> { route ->
+            val navigator = LocalNavigator.current
+            NetBirdExitNodeScreen(
+                endpointTag = route.endpointTag,
+                onBackPress = navigator::popBackStack,
+            )
+        }
+
+        navigation<NavRoutes.NetBird.Networks> { route ->
+            val navigator = LocalNavigator.current
+            NetBirdNetworksScreen(
+                endpointTag = route.endpointTag,
+                onBackPress = navigator::popBackStack,
             )
         }
 
@@ -228,6 +266,7 @@ internal val commonNavigationModule = module {
                 onOpenProfileSelect = profilePickerController::open,
                 onOpenConfigEditor = navigator::navigateTo,
                 onOpenSIP003Editor = navigator::navigateTo,
+                onOpenWireGuardPeerEditor = navigator::navigateTo,
                 onResult = { updated ->
                     resultBus.sendResult(result = ProfileEditorResult(profileId = route.id, updated = updated))
                     navigator.popBackStack()
@@ -273,6 +312,15 @@ internal val commonNavigationModule = module {
             SIP003EditorScreen(
                 pluginName = route.pluginName,
                 initialOpts = route.initialOpts,
+                resultKey = route.resultKey,
+                onBack = { navigator.popBackStack() },
+            )
+        }
+
+        navigation<NavRoutes.WireGuardPeerEditor> { route ->
+            val navigator = LocalNavigator.current
+            WireGuardPeerEditorScreen(
+                initialPeer = route.initialPeer,
                 resultKey = route.resultKey,
                 onBack = { navigator.popBackStack() },
             )

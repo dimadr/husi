@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalStdlibApi::class)
+
 package fr.husi.ui.tailscale
 
 import androidx.compose.foundation.layout.Box
@@ -20,6 +22,7 @@ import fr.husi.compose.IconMaskColors
 import fr.husi.compose.MaskedIcon
 import fr.husi.compose.Preference
 import fr.husi.compose.PreferenceCategory
+import fr.husi.compose.PreferenceType
 import fr.husi.compose.SimpleIconButton
 import fr.husi.compose.TextButton
 import fr.husi.compose.material3.DropdownMenuGroup
@@ -116,46 +119,52 @@ internal fun TaildropInboxContent(
             }
         }
         if (endpointSessions.isNotEmpty()) {
-            item(key = "send-header") {
+            item("send-header", PreferenceType.CATEGORY) {
                 PreferenceCategory { Text(stringResource(Res.string.taildrop_send)) }
             }
-            preferenceGroup(key = "send") {
+            preferenceGroup {
                 for (session in endpointSessions) {
-                    TaildropSendSessionRow(
-                        session = session,
-                        onCancel = { onCancelSend(session.id) },
-                        onDismiss = { onDismissSend(session.id) },
-                    )
+                    item("send:${session.id}", PreferenceType.PREFERENCE) {
+                        TaildropSendSessionRow(
+                            session = session,
+                            onCancel = { onCancelSend(session.id) },
+                            onDismiss = { onDismissSend(session.id) },
+                        )
+                    }
                 }
             }
         }
         if (receiving.isNotEmpty()) {
-            item(key = "receive-header") {
+            item("receive-header", PreferenceType.CATEGORY) {
                 PreferenceCategory { Text(stringResource(Res.string.taildrop_receive)) }
             }
-            preferenceGroup(key = "receiving") {
+            preferenceGroup {
                 for (file in receiving) {
-                    ReceivingRow(
-                        file = file,
-                        onCancel = { onCancelReceiving(file.senderId, file.name) },
-                    )
+                    item("receiving:${file.senderId}:${file.name}", PreferenceType.PREFERENCE) {
+                        ReceivingRow(
+                            file = file,
+                            onCancel = { onCancelReceiving(file.senderId, file.name) },
+                        )
+                    }
                 }
             }
         }
         if (files.isNotEmpty()) {
-            item(key = "files-header") {
+            item("files-header", PreferenceType.CATEGORY) {
                 PreferenceCategory { Text(stringResource(Res.string.taildrop_files)) }
             }
-            preferenceGroup(key = "files") {
+            preferenceGroup {
                 for (file in files) {
-                    FileRow(
-                        file = file,
-                        canShare = canShare,
-                        onOpen = { onOpenFile(file.name) },
-                        onSave = { onSaveFile(file.name) },
-                        onShare = { onShareFile(file.name) },
-                        onDelete = { onDelete(file.name) },
-                    )
+                    item("file:${file.name}", PreferenceType.PREFERENCE) {
+                        FileRow(
+                            file = file,
+                            canShare = canShare,
+                            onOpen = { onOpenFile(file.name) },
+                            onSave = { onSaveFile(file.name) },
+                            onShare = { onShareFile(file.name) },
+                            onDelete = { onDelete(file.name) },
+                        )
+                    }
                 }
             }
         }
@@ -195,10 +204,8 @@ private fun ReceivingRow(
     onCancel: () -> Unit,
 ) {
     val fraction =
-        if (file.size > 0L) {
+        ifOrNull(file.size > 0L) {
             (file.receivedBytes.toFloat() / file.size.toFloat()).coerceIn(0f, 1f)
-        } else {
-            null
         }
     Preference(
         title = { Text(file.name) },
@@ -252,7 +259,7 @@ private fun FileRow(
         .joinToString(separator = " · ")
     Preference(
         title = { Text(file.name) },
-        summary = if (summary.isEmpty()) null else ({ Text(summary) }),
+        summary = ifOrNull(summary.isNotEmpty()) { { Text(summary) } },
         icon = {
             MaskedIcon(
                 resource = Res.drawable.description,

@@ -5,13 +5,128 @@
     "SpellCheckingInspection",
 )
 
-package fr.husi.fmt
+package fr.husi.fmt.singbox
 
+import kotlinx.serialization.KeepGeneratedSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable as KxsSerializable
 import kotlinx.serialization.json.JsonElement
 
 object SingBoxOptions {
+
+    internal val dnsQueryTypes = mapOf(
+        0 to "None",
+        1 to "A",
+        2 to "NS",
+        3 to "MD",
+        4 to "MF",
+        5 to "CNAME",
+        6 to "SOA",
+        7 to "MB",
+        8 to "MG",
+        9 to "MR",
+        10 to "NULL",
+        12 to "PTR",
+        13 to "HINFO",
+        14 to "MINFO",
+        15 to "MX",
+        16 to "TXT",
+        17 to "RP",
+        18 to "AFSDB",
+        19 to "X25",
+        20 to "ISDN",
+        21 to "RT",
+        23 to "NSAP-PTR",
+        24 to "SIG",
+        25 to "KEY",
+        26 to "PX",
+        27 to "GPOS",
+        28 to "AAAA",
+        29 to "LOC",
+        30 to "NXT",
+        31 to "EID",
+        32 to "NIMLOC",
+        33 to "SRV",
+        34 to "ATMA",
+        35 to "NAPTR",
+        36 to "KX",
+        37 to "CERT",
+        39 to "DNAME",
+        41 to "OPT",
+        42 to "APL",
+        43 to "DS",
+        44 to "SSHFP",
+        45 to "IPSECKEY",
+        46 to "RRSIG",
+        47 to "NSEC",
+        48 to "DNSKEY",
+        49 to "DHCID",
+        50 to "NSEC3",
+        51 to "NSEC3PARAM",
+        52 to "TLSA",
+        53 to "SMIMEA",
+        55 to "HIP",
+        56 to "NINFO",
+        57 to "RKEY",
+        58 to "TALINK",
+        59 to "CDS",
+        60 to "CDNSKEY",
+        61 to "OPENPGPKEY",
+        62 to "CSYNC",
+        63 to "ZONEMD",
+        64 to "SVCB",
+        65 to "HTTPS",
+        99 to "SPF",
+        100 to "UINFO",
+        101 to "UID",
+        102 to "GID",
+        103 to "UNSPEC",
+        104 to "NID",
+        105 to "L32",
+        106 to "L64",
+        107 to "LP",
+        108 to "EUI48",
+        109 to "EUI64",
+        128 to "NXNAME",
+        249 to "TKEY",
+        250 to "TSIG",
+        251 to "IXFR",
+        252 to "AXFR",
+        253 to "MAILB",
+        254 to "MAILA",
+        255 to "ANY",
+        256 to "URI",
+        257 to "CAA",
+        258 to "AVC",
+        260 to "AMTRELAY",
+        261 to "RESINFO",
+        32768 to "TA",
+        32769 to "DLV",
+        65535 to "Reserved",
+    )
+
+    internal val dnsRCodes = mapOf(
+        0 to "NOERROR",
+        1 to "FORMERR",
+        2 to "SERVFAIL",
+        3 to "NXDOMAIN",
+        4 to "NOTIMP",
+        5 to "REFUSED",
+        6 to "YXDOMAIN",
+        7 to "YXRRSET",
+        8 to "NXRRSET",
+        9 to "NOTAUTH",
+        10 to "NOTZONE",
+        11 to "DSOTYPENI",
+        16 to "BADSIG",
+        17 to "BADKEY",
+        18 to "BADTIME",
+        19 to "BADMODE",
+        20 to "BADNAME",
+        21 to "BADALG",
+        22 to "BADTRUNC",
+        23 to "BADCOOKIE",
+    )
 
     @KxsSerializable
     open class SingBoxOption {
@@ -185,7 +300,7 @@ object SingBoxOptions {
 
         // Generate note: nested type DialerOptions
         @JvmField
-        var detour: String? = null
+        var detour: OutboundReference? = null
 
         // Generate note: nested type AbstractDialerOptions
         @JvmField
@@ -204,7 +319,7 @@ object SingBoxOptions {
         var protect_path: String? = null
 
         @JvmField
-        var routing_mark: Int? = null
+        var routing_mark: FwMark? = null
 
         @JvmField
         var reuse_addr: Boolean? = null
@@ -240,10 +355,10 @@ object SingBoxOptions {
         var network_strategy: String? = null
 
         @JvmField
-        var network_type: MutableList<String>? = null
+        var network_type: Listable<String>? = null
 
         @JvmField
-        var fallback_network_type: MutableList<String>? = null
+        var fallback_network_type: Listable<String>? = null
 
         @JvmField
         var fallback_delay: String? = null
@@ -260,17 +375,18 @@ object SingBoxOptions {
         var store: String? = null
 
         @JvmField
-        var certificate: MutableList<String>? = null
+        var certificate: Listable<String>? = null
 
         @JvmField
-        var certificate_path: MutableList<String>? = null
+        var certificate_path: Listable<String>? = null
 
         @JvmField
-        var certificate_directory_path: MutableList<String>? = null
+        var certificate_directory_path: Listable<String>? = null
 
     }
 
-    @KxsSerializable
+    @KeepGeneratedSerializer
+    @KxsSerializable(with = APIDashboardOptionsSerializer::class)
     open class APIDashboardOptions : SingBoxOption() {
 
         @JvmField
@@ -363,7 +479,8 @@ object SingBoxOptions {
 
     }
 
-    @KxsSerializable
+    @KeepGeneratedSerializer
+    @KxsSerializable(with = OptimisticDNSOptionsSerializer::class)
     open class OptimisticDNSOptions : SingBoxOption() {
 
         @JvmField
@@ -410,7 +527,7 @@ object SingBoxOptions {
         var store_dns: Boolean? = null
 
         @JvmField
-        var buffer_size: Int? = null
+        var buffer_size: MemoryBytes? = null
 
         @JvmField
         var flush_interval: String? = null
@@ -436,7 +553,7 @@ object SingBoxOptions {
         var external_ui_download_url: String? = null
 
         @JvmField
-        var external_ui_download_detour: String? = null
+        var external_ui_download_detour: OutboundReference? = null
 
         @JvmField
         var secret: String? = null
@@ -445,7 +562,7 @@ object SingBoxOptions {
         var default_mode: String? = null
 
         @JvmField
-        var access_control_allow_origin: MutableList<String>? = null
+        var access_control_allow_origin: Listable<String>? = null
 
         @JvmField
         var access_control_allow_private_network: Boolean? = null
@@ -517,7 +634,7 @@ object SingBoxOptions {
         var trace_back: String? = null
 
         @JvmField
-        var memory_limit: Int? = null
+        var memory_limit: MemoryBytes? = null
 
         @JvmField
         var oom_killer: Boolean? = null
@@ -541,7 +658,7 @@ object SingBoxOptions {
 
         @SerialName("final")
         @JvmField
-        var final_: String? = null
+        var final_: OutboundReference? = null
 
         @JvmField
         var find_process: Boolean? = null
@@ -550,7 +667,7 @@ object SingBoxOptions {
         var find_neighbor: Boolean? = null
 
         @JvmField
-        var dhcp_lease_files: MutableList<String>? = null
+        var dhcp_lease_files: LegacyListable<String>? = null
 
         @JvmField
         var auto_detect_interface: Boolean? = null
@@ -562,7 +679,7 @@ object SingBoxOptions {
         var default_interface: String? = null
 
         @JvmField
-        var default_mark: Int? = null
+        var default_mark: FwMark? = null
 
         @JvmField
         var default_domain_resolver: DomainResolveOptions? = null
@@ -571,10 +688,10 @@ object SingBoxOptions {
         var default_network_strategy: String? = null
 
         @JvmField
-        var default_network_type: MutableList<String>? = null
+        var default_network_type: Listable<String>? = null
 
         @JvmField
-        var default_fallback_network_type: MutableList<String>? = null
+        var default_fallback_network_type: Listable<String>? = null
 
         @JvmField
         var default_fallback_delay: String? = null
@@ -591,7 +708,7 @@ object SingBoxOptions {
         var type: String? = null
 
         @JvmField
-        var tag: MutableList<String>? = null
+        var tag: Listable<String>? = null
 
         @JvmField
         var format: String? = null
@@ -606,58 +723,58 @@ object SingBoxOptions {
 
         // Generate note: inlined from DefaultHeadlessRule
         @JvmField
-        var query_type: MutableList<String>? = null
+        var query_type: Listable<DNSQueryType>? = null
 
         @JvmField
-        var network: MutableList<String>? = null
+        var network: Listable<String>? = null
 
         @JvmField
-        var domain: MutableList<String>? = null
+        var domain: Listable<String>? = null
 
         @JvmField
-        var domain_suffix: MutableList<String>? = null
+        var domain_suffix: Listable<String>? = null
 
         @JvmField
-        var domain_keyword: MutableList<String>? = null
+        var domain_keyword: Listable<String>? = null
 
         @JvmField
-        var domain_regex: MutableList<String>? = null
+        var domain_regex: Listable<String>? = null
 
         @JvmField
-        var source_ip_cidr: MutableList<String>? = null
+        var source_ip_cidr: Listable<String>? = null
 
         @JvmField
-        var ip_cidr: MutableList<String>? = null
+        var ip_cidr: Listable<String>? = null
 
         @JvmField
-        var source_port: MutableList<Int>? = null
+        var source_port: Listable<Int>? = null
 
         @JvmField
-        var source_port_range: MutableList<String>? = null
+        var source_port_range: Listable<String>? = null
 
         @JvmField
-        var port: MutableList<Int>? = null
+        var port: Listable<Int>? = null
 
         @JvmField
-        var port_range: MutableList<String>? = null
+        var port_range: Listable<String>? = null
 
         @JvmField
-        var process_name: MutableList<String>? = null
+        var process_name: Listable<String>? = null
 
         @JvmField
-        var process_path: MutableList<String>? = null
+        var process_path: Listable<String>? = null
 
         @JvmField
-        var process_path_regex: MutableList<String>? = null
+        var process_path_regex: Listable<String>? = null
 
         @JvmField
-        var package_name: MutableList<String>? = null
+        var package_name: Listable<String>? = null
 
         @JvmField
-        var package_name_regex: MutableList<String>? = null
+        var package_name_regex: Listable<String>? = null
 
         @JvmField
-        var network_type: MutableList<String>? = null
+        var network_type: Listable<String>? = null
 
         @JvmField
         var network_is_expensive: Boolean? = null
@@ -666,16 +783,16 @@ object SingBoxOptions {
         var network_is_constrained: Boolean? = null
 
         @JvmField
-        var wifi_ssid: MutableList<String>? = null
+        var wifi_ssid: Listable<String>? = null
 
         @JvmField
-        var wifi_bssid: MutableList<String>? = null
+        var wifi_bssid: Listable<String>? = null
 
         @JvmField
-        var network_interface_address: MutableMap<String, MutableList<String>>? = null
+        var network_interface_address: MutableMap<String, Listable<String>>? = null
 
         @JvmField
-        var default_interface_address: MutableList<String>? = null
+        var default_interface_address: Listable<String>? = null
 
         @JvmField
         var invert: Boolean? = null
@@ -690,6 +807,79 @@ object SingBoxOptions {
     }
 
     @KxsSerializable
+    open class DialerOptions : SingBoxOption() {
+
+        @JvmField
+        var detour: OutboundReference? = null
+
+        // Generate note: nested type AbstractDialerOptions
+        @JvmField
+        var bind_interface: String? = null
+
+        @JvmField
+        var inet4_bind_address: String? = null
+
+        @JvmField
+        var inet6_bind_address: String? = null
+
+        @JvmField
+        var bind_address_no_port: Boolean? = null
+
+        @JvmField
+        var protect_path: String? = null
+
+        @JvmField
+        var routing_mark: FwMark? = null
+
+        @JvmField
+        var reuse_addr: Boolean? = null
+
+        @JvmField
+        var netns: String? = null
+
+        @JvmField
+        var connect_timeout: String? = null
+
+        @JvmField
+        var tcp_fast_open: Boolean? = null
+
+        @JvmField
+        var tcp_multi_path: Boolean? = null
+
+        @JvmField
+        var disable_tcp_keep_alive: Boolean? = null
+
+        @JvmField
+        var tcp_keep_alive: String? = null
+
+        @JvmField
+        var tcp_keep_alive_interval: String? = null
+
+        @JvmField
+        var udp_fragment: Boolean? = null
+
+        @JvmField
+        var domain_resolver: DomainResolveOptions? = null
+
+        @JvmField
+        var network_strategy: String? = null
+
+        @JvmField
+        var network_type: Listable<String>? = null
+
+        @JvmField
+        var fallback_network_type: Listable<String>? = null
+
+        @JvmField
+        var fallback_delay: String? = null
+
+        @JvmField
+        var domain_strategy: String? = null
+
+    }
+
+    @KeepGeneratedSerializer
+    @KxsSerializable(with = UDPOverTCPOptionsSerializer::class)
     open class UDPOverTCPOptions : SingBoxOption() {
 
         @JvmField
@@ -759,7 +949,7 @@ object SingBoxOptions {
         var insecure: Boolean? = null
 
         @JvmField
-        var alpn: MutableList<String>? = null
+        var alpn: Listable<String>? = null
 
         @JvmField
         var min_version: String? = null
@@ -768,37 +958,37 @@ object SingBoxOptions {
         var max_version: String? = null
 
         @JvmField
-        var cipher_suites: MutableList<String>? = null
+        var cipher_suites: LegacyListable<String>? = null
 
         @JvmField
-        var curve_preferences: MutableList<Int>? = null
+        var curve_preferences: LegacyListable<String>? = null
 
         @JvmField
-        var certificate: MutableList<String>? = null
+        var certificate: Listable<String>? = null
 
         @JvmField
         var certificate_path: String? = null
 
         @JvmField
-        var certificate_sha256: MutableList<String>? = null
+        var certificate_sha256: Listable<String>? = null
 
         @JvmField
-        var certificate_public_key_sha256: MutableList<String>? = null
+        var certificate_public_key_sha256: Listable<String>? = null
 
         @JvmField
-        var client_certificate: MutableList<String>? = null
+        var client_certificate: Listable<String>? = null
 
         @JvmField
         var client_certificate_path: String? = null
 
         @JvmField
-        var client_key: MutableList<String>? = null
+        var client_key: Listable<String>? = null
 
         @JvmField
         var client_key_path: String? = null
 
         @JvmField
-        var fragment: String? = null
+        var fragment: TLSFragment? = null
 
         @JvmField
         var fragment_fallback_delay: String? = null
@@ -861,7 +1051,7 @@ object SingBoxOptions {
         var enabled: Boolean? = null
 
         @JvmField
-        var config: MutableList<String>? = null
+        var config: Listable<String>? = null
 
         @JvmField
         var config_path: String? = null
@@ -890,7 +1080,7 @@ object SingBoxOptions {
         var insecure: Boolean? = null
 
         @JvmField
-        var alpn: MutableList<String>? = null
+        var alpn: Listable<String>? = null
 
         @JvmField
         var min_version: String? = null
@@ -899,34 +1089,34 @@ object SingBoxOptions {
         var max_version: String? = null
 
         @JvmField
-        var cipher_suites: MutableList<String>? = null
+        var cipher_suites: LegacyListable<String>? = null
 
         @JvmField
-        var curve_preferences: MutableList<Int>? = null
+        var curve_preferences: LegacyListable<String>? = null
 
         @JvmField
-        var certificate: MutableList<String>? = null
+        var certificate: Listable<String>? = null
 
         @JvmField
         var certificate_path: String? = null
 
         @JvmField
-        var client_authentication: Int? = null
+        var client_authentication: String? = null
 
         @JvmField
-        var client_certificate: MutableList<String>? = null
+        var client_certificate: Listable<String>? = null
 
         @JvmField
-        var client_certificate_path: MutableList<String>? = null
+        var client_certificate_path: Listable<String>? = null
 
         @JvmField
-        var client_certificate_sha256: MutableList<String>? = null
+        var client_certificate_sha256: Listable<String>? = null
 
         @JvmField
-        var client_certificate_public_key_sha256: MutableList<String>? = null
+        var client_certificate_public_key_sha256: Listable<String>? = null
 
         @JvmField
-        var key: MutableList<String>? = null
+        var key: Listable<String>? = null
 
         @JvmField
         var key_path: String? = null
@@ -985,7 +1175,7 @@ object SingBoxOptions {
         var realm_id: String? = null
 
         @JvmField
-        var stun_servers: MutableList<String>? = null
+        var stun_servers: LegacyListable<String>? = null
 
         @JvmField
         var ip_version: Int? = null
@@ -1016,6 +1206,9 @@ object SingBoxOptions {
     open class WireGuardPeer : SingBoxOption() {
 
         @JvmField
+        var tag: String? = null
+
+        @JvmField
         var address: String? = null
 
         @JvmField
@@ -1028,7 +1221,7 @@ object SingBoxOptions {
         var pre_shared_key: String? = null
 
         @JvmField
-        var allowed_ips: MutableList<String>? = null
+        var allowed_ips: LegacyListable<String>? = null
 
         @JvmField
         var persistent_keepalive_interval: Int? = null
@@ -1048,25 +1241,25 @@ object SingBoxOptions {
         var server_name: String? = null
 
         @JvmField
-        var peer_fingerprint: MutableList<String>? = null
+        var peer_fingerprint: Listable<String>? = null
 
         @JvmField
         var system_trust_disabled: Boolean? = null
 
         @JvmField
-        var certificate_authority: MutableList<String>? = null
+        var certificate_authority: Listable<String>? = null
 
         @JvmField
         var certificate_authority_path: String? = null
 
         @JvmField
-        var client_certificate: MutableList<String>? = null
+        var client_certificate: Listable<String>? = null
 
         @JvmField
         var client_certificate_path: String? = null
 
         @JvmField
-        var client_key: MutableList<String>? = null
+        var client_key: Listable<String>? = null
 
         @JvmField
         var client_key_path: String? = null
@@ -1075,13 +1268,13 @@ object SingBoxOptions {
         var client_key_password: String? = null
 
         @JvmField
-        var mca_certificate: MutableList<String>? = null
+        var mca_certificate: Listable<String>? = null
 
         @JvmField
         var mca_certificate_path: String? = null
 
         @JvmField
-        var mca_key: MutableList<String>? = null
+        var mca_key: Listable<String>? = null
 
         @JvmField
         var mca_key_path: String? = null
@@ -1157,7 +1350,7 @@ object SingBoxOptions {
     open class OpenConnectTNCCCertificateOptions : SingBoxOption() {
 
         @JvmField
-        var certificate: MutableList<String>? = null
+        var certificate: Listable<String>? = null
 
         @JvmField
         var certificate_path: String? = null
@@ -1219,31 +1412,31 @@ object SingBoxOptions {
         var server_name_type: String? = null
 
         @JvmField
-        var certificate: MutableList<String>? = null
+        var certificate: Listable<String>? = null
 
         @JvmField
         var certificate_path: String? = null
 
         @JvmField
-        var client_certificate: MutableList<String>? = null
+        var client_certificate: Listable<String>? = null
 
         @JvmField
         var client_certificate_path: String? = null
 
         @JvmField
-        var client_key: MutableList<String>? = null
+        var client_key: Listable<String>? = null
 
         @JvmField
         var client_key_path: String? = null
 
         @JvmField
-        var peer_fingerprint: MutableList<String>? = null
+        var peer_fingerprint: Listable<String>? = null
 
         @JvmField
         var crl_path: String? = null
 
         @JvmField
-        var remote_certificate_ku: MutableList<String>? = null
+        var remote_certificate_ku: Listable<String>? = null
 
         @JvmField
         var remote_certificate_eku: String? = null
@@ -1281,7 +1474,7 @@ object SingBoxOptions {
         var type: String? = null
 
         @JvmField
-        var key: MutableList<String>? = null
+        var key: Listable<String>? = null
 
         @JvmField
         var key_path: String? = null
@@ -1317,7 +1510,8 @@ object SingBoxOptions {
 
     }
 
-    @KxsSerializable
+    @KeepGeneratedSerializer
+    @KxsSerializable(with = TailscaleSSHServerOptionsSerializer::class)
     open class TailscaleSSHServerOptions : SingBoxOption() {
 
         @JvmField
@@ -1334,26 +1528,23 @@ object SingBoxOptions {
 
     }
 
-    @KxsSerializable
-    open class TailcatDERPServer : SingBoxOption() {
+    @KeepGeneratedSerializer
+    @KxsSerializable(with = DERPServerOptionsSerializer::class)
+    open class DERPServerOptions : SingBoxOption() {
+
+        // Generate note: nested type ServerOptions
+        @JvmField
+        var server: String? = null
 
         @JvmField
-        var host: String? = null
-
-        @JvmField
-        var ipv4: String? = null
-
-        @JvmField
-        var ipv6: String? = null
-
-        @JvmField
-        var derp_port: Int? = null
+        var server_port: Int? = null
 
         @JvmField
         var stun_port: Int? = null
 
+        // Generate note: nested type OutboundTLSOptionsContainer
         @JvmField
-        var cert_name: String? = null
+        var tls: OutboundTLSOptions? = null
 
     }
 
@@ -1367,19 +1558,19 @@ object SingBoxOptions {
         var server_name: String? = null
 
         @JvmField
-        var certificate: MutableList<String>? = null
+        var certificate: Listable<String>? = null
 
         @JvmField
         var certificate_path: String? = null
 
         @JvmField
-        var client_certificate: MutableList<String>? = null
+        var client_certificate: Listable<String>? = null
 
         @JvmField
         var client_certificate_path: String? = null
 
         @JvmField
-        var client_key: MutableList<String>? = null
+        var client_key: Listable<String>? = null
 
         @JvmField
         var client_key_path: String? = null
@@ -1396,26 +1587,27 @@ object SingBoxOptions {
         var insecure: Boolean? = null
 
         @JvmField
-        var certificate: MutableList<String>? = null
+        var certificate: Listable<String>? = null
 
         @JvmField
         var certificate_path: String? = null
 
         @JvmField
-        var client_certificate: MutableList<String>? = null
+        var client_certificate: Listable<String>? = null
 
         @JvmField
         var client_certificate_path: String? = null
 
         @JvmField
-        var client_key: MutableList<String>? = null
+        var client_key: Listable<String>? = null
 
         @JvmField
         var client_key_path: String? = null
 
     }
 
-    @KxsSerializable
+    @KeepGeneratedSerializer
+    @KxsSerializable(with = DomainResolveOptionsSerializer::class)
     open class DomainResolveOptions : SingBoxOption() {
 
         @JvmField
@@ -1473,7 +1665,7 @@ object SingBoxOptions {
         var disable_version_fallback: Boolean? = null
 
         @JvmField
-        var headers: MutableMap<String, MutableList<String>>? = null
+        var headers: MutableMap<String, Listable<String>>? = null
 
         // Generate note: nested type HTTPClientTransportOptions
         @JvmField
@@ -1485,7 +1677,7 @@ object SingBoxOptions {
 
         // Generate note: nested type DialerOptions
         @JvmField
-        var detour: String? = null
+        var detour: OutboundReference? = null
 
         // Generate note: nested type AbstractDialerOptions
         @JvmField
@@ -1504,7 +1696,7 @@ object SingBoxOptions {
         var protect_path: String? = null
 
         @JvmField
-        var routing_mark: Int? = null
+        var routing_mark: FwMark? = null
 
         @JvmField
         var reuse_addr: Boolean? = null
@@ -1540,10 +1732,10 @@ object SingBoxOptions {
         var network_strategy: String? = null
 
         @JvmField
-        var network_type: MutableList<String>? = null
+        var network_type: Listable<String>? = null
 
         @JvmField
-        var fallback_network_type: MutableList<String>? = null
+        var fallback_network_type: Listable<String>? = null
 
         @JvmField
         var fallback_delay: String? = null
@@ -1561,10 +1753,10 @@ object SingBoxOptions {
 
         // Generate note: nested type ReceiveWindowOptions
         @JvmField
-        var stream_receive_window: Int? = null
+        var stream_receive_window: MemoryBytes? = null
 
         @JvmField
-        var connection_receive_window: Int? = null
+        var connection_receive_window: MemoryBytes? = null
 
         @JvmField
         var max_concurrent_streams: Int? = null
@@ -1577,7 +1769,8 @@ object SingBoxOptions {
 
     }
 
-    @KxsSerializable
+    @KeepGeneratedSerializer
+    @KxsSerializable(with = HTTPClientOptionsSerializer::class)
     open class HTTPClientOptions : SingBoxOption() {
 
         @JvmField
@@ -1593,7 +1786,7 @@ object SingBoxOptions {
         var disable_version_fallback: Boolean? = null
 
         @JvmField
-        var headers: MutableMap<String, MutableList<String>>? = null
+        var headers: MutableMap<String, Listable<String>>? = null
 
         // Generate note: nested type HTTPClientTransportOptions
         @JvmField
@@ -1605,7 +1798,7 @@ object SingBoxOptions {
 
         // Generate note: nested type DialerOptions
         @JvmField
-        var detour: String? = null
+        var detour: OutboundReference? = null
 
         // Generate note: nested type AbstractDialerOptions
         @JvmField
@@ -1624,7 +1817,7 @@ object SingBoxOptions {
         var protect_path: String? = null
 
         @JvmField
-        var routing_mark: Int? = null
+        var routing_mark: FwMark? = null
 
         @JvmField
         var reuse_addr: Boolean? = null
@@ -1660,10 +1853,10 @@ object SingBoxOptions {
         var network_strategy: String? = null
 
         @JvmField
-        var network_type: MutableList<String>? = null
+        var network_type: Listable<String>? = null
 
         @JvmField
-        var fallback_network_type: MutableList<String>? = null
+        var fallback_network_type: Listable<String>? = null
 
         @JvmField
         var fallback_delay: String? = null
@@ -1681,10 +1874,10 @@ object SingBoxOptions {
 
         // Generate note: nested type ReceiveWindowOptions
         @JvmField
-        var stream_receive_window: Int? = null
+        var stream_receive_window: MemoryBytes? = null
 
         @JvmField
-        var connection_receive_window: Int? = null
+        var connection_receive_window: MemoryBytes? = null
 
         @JvmField
         var max_concurrent_streams: Int? = null
@@ -1717,98 +1910,272 @@ object SingBoxOptions {
     }
 
     @KxsSerializable
+    open class ShadowQUICTLSOptions : SingBoxOption() {
+
+        // Generate note: nested type OutboundTLSOptions
+        @JvmField
+        var enabled: Boolean? = null
+
+        @JvmField
+        var engine: String? = null
+
+        @JvmField
+        var disable_sni: Boolean? = null
+
+        @JvmField
+        var server_name: String? = null
+
+        @JvmField
+        var insecure: Boolean? = null
+
+        @JvmField
+        var alpn: Listable<String>? = null
+
+        @JvmField
+        var min_version: String? = null
+
+        @JvmField
+        var max_version: String? = null
+
+        @JvmField
+        var cipher_suites: LegacyListable<String>? = null
+
+        @JvmField
+        var curve_preferences: LegacyListable<String>? = null
+
+        @JvmField
+        var certificate: Listable<String>? = null
+
+        @JvmField
+        var certificate_path: String? = null
+
+        @JvmField
+        var certificate_sha256: Listable<String>? = null
+
+        @JvmField
+        var certificate_public_key_sha256: Listable<String>? = null
+
+        @JvmField
+        var client_certificate: Listable<String>? = null
+
+        @JvmField
+        var client_certificate_path: String? = null
+
+        @JvmField
+        var client_key: Listable<String>? = null
+
+        @JvmField
+        var client_key_path: String? = null
+
+        @JvmField
+        var fragment: TLSFragment? = null
+
+        @JvmField
+        var fragment_fallback_delay: String? = null
+
+        @JvmField
+        var spoof: String? = null
+
+        @JvmField
+        var spoof_method: String? = null
+
+        @JvmField
+        var kernel_tx: Boolean? = null
+
+        @JvmField
+        var kernel_rx: Boolean? = null
+
+        @JvmField
+        var handshake_timeout: String? = null
+
+        @JvmField
+        var ech: OutboundECHOptions? = null
+
+        @JvmField
+        var utls: OutboundUTLSOptions? = null
+
+        @JvmField
+        var reality: OutboundRealityOptions? = null
+
+        @JvmField
+        var jls: User? = null
+
+    }
+
+    @KxsSerializable
+    open class ShadowQUICBrutalOptions : SingBoxOption() {
+
+        @JvmField
+        var bandwidth: Long? = null
+
+        @JvmField
+        var min_window: Long? = null
+
+        @JvmField
+        var cwnd_gain: Double? = null
+
+        @JvmField
+        var min_ack_rate: Double? = null
+
+        @JvmField
+        var min_sample_count: Long? = null
+
+        @JvmField
+        var ack_compensate: Boolean? = null
+
+    }
+
+    @KxsSerializable
+    open class ShadowQUICFECOptions : SingBoxOption() {
+
+        @JvmField
+        var tx: ShadowQUICFECDirectionOptions? = null
+
+        @JvmField
+        var rx: ShadowQUICFECDirectionOptions? = null
+
+    }
+
+    @KxsSerializable
+    open class ShadowQUICFECDirectionOptions : SingBoxOption() {
+
+        @JvmField
+        var enable: Boolean? = null
+
+        @JvmField
+        var initial: Boolean? = null
+
+        @JvmField
+        var adaptive: Boolean? = null
+
+        @JvmField
+        var n: Int? = null
+
+        @JvmField
+        var k: Int? = null
+
+        @JvmField
+        var redundancy: Double? = null
+
+        @JvmField
+        var flush_timeout: String? = null
+
+    }
+
+    @KxsSerializable
+    open class SunnyQUICExtraPathOptions : SingBoxOption() {
+
+        // Generate note: nested type ServerOptions
+        @JvmField
+        var server: String? = null
+
+        @JvmField
+        var server_port: Int? = null
+
+        @JvmField
+        var bind_interface: String? = null
+
+        @JvmField
+        var inet4_bind_address: String? = null
+
+        @JvmField
+        var inet6_bind_address: String? = null
+
+    }
+
+    @KxsSerializable
     open class Rule_Default : Rule() {
 
         // Generate note: nested type RawDefaultRule
         @JvmField
-        var inbound: MutableList<String>? = null
+        var inbound: Listable<String>? = null
 
         @JvmField
         var ip_version: Int? = null
 
         @JvmField
-        var network: MutableList<String>? = null
+        var network: Listable<String>? = null
 
         @JvmField
-        var auth_user: MutableList<String>? = null
+        var auth_user: Listable<String>? = null
 
         @JvmField
-        var protocol: MutableList<String>? = null
+        var protocol: Listable<String>? = null
 
         @JvmField
-        var client: MutableList<String>? = null
+        var client: Listable<String>? = null
 
         @JvmField
-        var domain: MutableList<String>? = null
+        var domain: Listable<String>? = null
 
         @JvmField
-        var domain_suffix: MutableList<String>? = null
+        var domain_suffix: Listable<String>? = null
 
         @JvmField
-        var domain_keyword: MutableList<String>? = null
+        var domain_keyword: Listable<String>? = null
 
         @JvmField
-        var domain_regex: MutableList<String>? = null
+        var domain_regex: Listable<String>? = null
 
         @JvmField
-        var geosite: MutableList<String>? = null
+        var geosite: Listable<String>? = null
 
         @JvmField
-        var source_geoip: MutableList<String>? = null
+        var source_geoip: Listable<String>? = null
 
         @JvmField
-        var geoip: MutableList<String>? = null
+        var geoip: Listable<String>? = null
 
         @JvmField
-        var source_ip_cidr: MutableList<String>? = null
+        var source_ip_cidr: Listable<String>? = null
 
         @JvmField
         var source_ip_is_private: Boolean? = null
 
         @JvmField
-        var ip_cidr: MutableList<String>? = null
+        var ip_cidr: Listable<String>? = null
 
         @JvmField
         var ip_is_private: Boolean? = null
 
         @JvmField
-        var source_port: MutableList<Int>? = null
+        var source_port: Listable<Int>? = null
 
         @JvmField
-        var source_port_range: MutableList<String>? = null
+        var source_port_range: Listable<String>? = null
 
         @JvmField
-        var port: MutableList<Int>? = null
+        var port: Listable<Int>? = null
 
         @JvmField
-        var port_range: MutableList<String>? = null
+        var port_range: Listable<String>? = null
 
         @JvmField
-        var process_name: MutableList<String>? = null
+        var process_name: Listable<String>? = null
 
         @JvmField
-        var process_path: MutableList<String>? = null
+        var process_path: Listable<String>? = null
 
         @JvmField
-        var process_path_regex: MutableList<String>? = null
+        var process_path_regex: Listable<String>? = null
 
         @JvmField
-        var package_name: MutableList<String>? = null
+        var package_name: Listable<String>? = null
 
         @JvmField
-        var package_name_regex: MutableList<String>? = null
+        var package_name_regex: Listable<String>? = null
 
         @JvmField
-        var user: MutableList<String>? = null
+        var user: Listable<String>? = null
 
         @JvmField
-        var user_id: MutableList<Int>? = null
+        var user_id: Listable<Int>? = null
 
         @JvmField
         var clash_mode: String? = null
 
         @JvmField
-        var network_type: MutableList<String>? = null
+        var network_type: Listable<String>? = null
 
         @JvmField
         var network_is_expensive: Boolean? = null
@@ -1817,40 +2184,40 @@ object SingBoxOptions {
         var network_is_constrained: Boolean? = null
 
         @JvmField
-        var wifi_ssid: MutableList<String>? = null
+        var wifi_ssid: Listable<String>? = null
 
         @JvmField
-        var wifi_bssid: MutableList<String>? = null
+        var wifi_bssid: Listable<String>? = null
 
         @JvmField
-        var interface_address: MutableMap<String, MutableList<String>>? = null
+        var interface_address: MutableMap<String, Listable<String>>? = null
 
         @JvmField
-        var network_interface_address: MutableMap<String, MutableList<String>>? = null
+        var network_interface_address: MutableMap<String, Listable<String>>? = null
 
         @JvmField
-        var default_interface_address: MutableList<String>? = null
+        var default_interface_address: Listable<String>? = null
 
         @JvmField
-        var gateway_mac_address: MutableList<String>? = null
+        var gateway_mac_address: Listable<String>? = null
 
         @JvmField
-        var source_mac_address: MutableList<String>? = null
+        var source_mac_address: Listable<String>? = null
 
         @JvmField
-        var source_hostname: MutableList<String>? = null
+        var source_hostname: Listable<String>? = null
 
         @JvmField
-        var preferred_by: MutableList<String>? = null
+        var preferred_by: Listable<String>? = null
 
         @JvmField
-        var dns_server_address: MutableMap<String, MutableList<String>>? = null
+        var dns_server_address: MutableMap<String, Listable<String>>? = null
 
         @JvmField
-        var dns_search_domain: MutableMap<String, MutableList<String>>? = null
+        var dns_search_domain: MutableMap<String, Listable<String>>? = null
 
         @JvmField
-        var rule_set: MutableList<String>? = null
+        var rule_set: Listable<String>? = null
 
         @JvmField
         var rule_set_ip_cidr_match_source: Boolean? = null
@@ -1866,7 +2233,7 @@ object SingBoxOptions {
         var action: String? = null
 
         @JvmField
-        var outbound: String? = null
+        var outbound: OutboundReference? = null
 
         // Generate note: nested type RawRouteOptionsActionOptions
         @JvmField
@@ -1879,7 +2246,7 @@ object SingBoxOptions {
         var network_strategy: String? = null
 
         @JvmField
-        var fallback_delay: Long? = null
+        var fallback_delay: FallbackDelayCompat? = null
 
         @JvmField
         var udp_disable_domain_unmapping: Boolean? = null
@@ -1891,7 +2258,7 @@ object SingBoxOptions {
         var udp_timeout: String? = null
 
         @JvmField
-        var tls_fragment: String? = null
+        var tls_fragment: TLSFragment? = null
 
         @JvmField
         var tls_fragment_fallback_delay: String? = null
@@ -1910,7 +2277,7 @@ object SingBoxOptions {
         var no_drop: Boolean? = null
 
         @JvmField
-        var sniffer: MutableList<String>? = null
+        var sniffer: Listable<String>? = null
 
         @JvmField
         var timeout: String? = null
@@ -1956,7 +2323,7 @@ object SingBoxOptions {
         var action: String? = null
 
         @JvmField
-        var outbound: String? = null
+        var outbound: OutboundReference? = null
 
         // Generate note: nested type RawRouteOptionsActionOptions
         @JvmField
@@ -1969,7 +2336,7 @@ object SingBoxOptions {
         var network_strategy: String? = null
 
         @JvmField
-        var fallback_delay: Long? = null
+        var fallback_delay: FallbackDelayCompat? = null
 
         @JvmField
         var udp_disable_domain_unmapping: Boolean? = null
@@ -1981,7 +2348,7 @@ object SingBoxOptions {
         var udp_timeout: String? = null
 
         @JvmField
-        var tls_fragment: String? = null
+        var tls_fragment: TLSFragment? = null
 
         @JvmField
         var tls_fragment_fallback_delay: String? = null
@@ -2000,7 +2367,7 @@ object SingBoxOptions {
         var no_drop: Boolean? = null
 
         @JvmField
-        var sniffer: MutableList<String>? = null
+        var sniffer: Listable<String>? = null
 
         @JvmField
         var timeout: String? = null
@@ -2033,88 +2400,88 @@ object SingBoxOptions {
 
         // Generate note: nested type RawDefaultDNSRule
         @JvmField
-        var inbound: MutableList<String>? = null
+        var inbound: Listable<String>? = null
 
         @JvmField
         var ip_version: Int? = null
 
         @JvmField
-        var query_type: MutableList<String>? = null
+        var query_type: Listable<DNSQueryType>? = null
 
         @JvmField
-        var query_client_subnet: MutableList<String>? = null
+        var query_client_subnet: Listable<String>? = null
 
         @JvmField
         var query_dnssec: Boolean? = null
 
         @JvmField
-        var network: MutableList<String>? = null
+        var network: Listable<String>? = null
 
         @JvmField
-        var auth_user: MutableList<String>? = null
+        var auth_user: Listable<String>? = null
 
         @JvmField
-        var protocol: MutableList<String>? = null
+        var protocol: Listable<String>? = null
 
         @JvmField
-        var domain: MutableList<String>? = null
+        var domain: Listable<String>? = null
 
         @JvmField
-        var domain_suffix: MutableList<String>? = null
+        var domain_suffix: Listable<String>? = null
 
         @JvmField
-        var domain_keyword: MutableList<String>? = null
+        var domain_keyword: Listable<String>? = null
 
         @JvmField
-        var domain_regex: MutableList<String>? = null
+        var domain_regex: Listable<String>? = null
 
         @JvmField
-        var source_ip_cidr: MutableList<String>? = null
+        var source_ip_cidr: Listable<String>? = null
 
         @JvmField
         var source_ip_is_private: Boolean? = null
 
         @JvmField
-        var source_port: MutableList<Int>? = null
+        var source_port: Listable<Int>? = null
 
         @JvmField
-        var source_port_range: MutableList<String>? = null
+        var source_port_range: Listable<String>? = null
 
         @JvmField
-        var port: MutableList<Int>? = null
+        var port: Listable<Int>? = null
 
         @JvmField
-        var port_range: MutableList<String>? = null
+        var port_range: Listable<String>? = null
 
         @JvmField
-        var process_name: MutableList<String>? = null
+        var process_name: Listable<String>? = null
 
         @JvmField
-        var process_path: MutableList<String>? = null
+        var process_path: Listable<String>? = null
 
         @JvmField
-        var process_path_regex: MutableList<String>? = null
+        var process_path_regex: Listable<String>? = null
 
         @JvmField
-        var package_name: MutableList<String>? = null
+        var package_name: Listable<String>? = null
 
         @JvmField
-        var package_name_regex: MutableList<String>? = null
+        var package_name_regex: Listable<String>? = null
 
         @JvmField
-        var user: MutableList<String>? = null
+        var user: Listable<String>? = null
 
         @JvmField
-        var user_id: MutableList<Int>? = null
+        var user_id: Listable<Int>? = null
 
         @JvmField
-        var outbound: MutableList<String>? = null
+        var outbound: Listable<String>? = null
 
         @JvmField
         var clash_mode: String? = null
 
         @JvmField
-        var network_type: MutableList<String>? = null
+        var network_type: Listable<String>? = null
 
         @JvmField
         var network_is_expensive: Boolean? = null
@@ -2123,49 +2490,52 @@ object SingBoxOptions {
         var network_is_constrained: Boolean? = null
 
         @JvmField
-        var wifi_ssid: MutableList<String>? = null
+        var wifi_ssid: Listable<String>? = null
 
         @JvmField
-        var wifi_bssid: MutableList<String>? = null
+        var wifi_bssid: Listable<String>? = null
 
         @JvmField
-        var interface_address: MutableMap<String, MutableList<String>>? = null
+        var interface_address: MutableMap<String, Listable<String>>? = null
 
         @JvmField
-        var network_interface_address: MutableMap<String, MutableList<String>>? = null
+        var network_interface_address: MutableMap<String, Listable<String>>? = null
 
         @JvmField
-        var default_interface_address: MutableList<String>? = null
+        var default_interface_address: Listable<String>? = null
 
         @JvmField
-        var gateway_mac_address: MutableList<String>? = null
+        var gateway_mac_address: Listable<String>? = null
 
         @JvmField
-        var source_mac_address: MutableList<String>? = null
+        var source_mac_address: Listable<String>? = null
 
         @JvmField
-        var source_hostname: MutableList<String>? = null
+        var source_hostname: Listable<String>? = null
 
         @JvmField
-        var preferred_by: MutableList<String>? = null
+        var preferred_by: Listable<String>? = null
 
         @JvmField
-        var dns_server_address: MutableMap<String, MutableList<String>>? = null
+        var dns_server_address: MutableMap<String, Listable<String>>? = null
 
         @JvmField
-        var dns_search_domain: MutableMap<String, MutableList<String>>? = null
+        var dns_search_domain: MutableMap<String, Listable<String>>? = null
 
         @JvmField
-        var rule_set: MutableList<String>? = null
+        var rule_set: Listable<String>? = null
 
         @JvmField
         var rule_set_ip_cidr_match_source: Boolean? = null
 
         @JvmField
-        var match_response: JsonElement? = null
+        var match_response: DNSRuleMatchResponse? = null
 
         @JvmField
-        var ip_cidr: MutableList<String>? = null
+        var ip_match_ptr: Boolean? = null
+
+        @JvmField
+        var ip_cidr: Listable<String>? = null
 
         @JvmField
         var ip_is_private: Boolean? = null
@@ -2174,28 +2544,28 @@ object SingBoxOptions {
         var ip_accept_any: Boolean? = null
 
         @JvmField
-        var response_rcode: String? = null
+        var response_rcode: DNSRCode? = null
 
         @JvmField
-        var response_answer: MutableList<String>? = null
+        var response_answer: Listable<String>? = null
 
         @JvmField
-        var response_ns: MutableList<String>? = null
+        var response_ns: Listable<String>? = null
 
         @JvmField
-        var response_extra: MutableList<String>? = null
+        var response_extra: Listable<String>? = null
 
         @JvmField
         var invert: Boolean? = null
 
         @JvmField
-        var geosite: MutableList<String>? = null
+        var geosite: Listable<String>? = null
 
         @JvmField
-        var source_geoip: MutableList<String>? = null
+        var source_geoip: Listable<String>? = null
 
         @JvmField
-        var geoip: MutableList<String>? = null
+        var geoip: Listable<String>? = null
 
         @JvmField
         var rule_set_ip_cidr_accept_empty: Boolean? = null
@@ -2243,16 +2613,16 @@ object SingBoxOptions {
 
         // Generate note: nested type AbstractDNSRouteActionOptions
         @JvmField
-        var rcode: String? = null
+        var rcode: DNSRCode? = null
 
         @JvmField
-        var answer: MutableList<String>? = null
+        var answer: Listable<String>? = null
 
         @JvmField
-        var ns: MutableList<String>? = null
+        var ns: Listable<String>? = null
 
         @JvmField
-        var extra: MutableList<String>? = null
+        var extra: Listable<String>? = null
 
         @JvmField
         var method: String? = null
@@ -2315,16 +2685,16 @@ object SingBoxOptions {
 
         // Generate note: nested type AbstractDNSRouteActionOptions
         @JvmField
-        var rcode: String? = null
+        var rcode: DNSRCode? = null
 
         @JvmField
-        var answer: MutableList<String>? = null
+        var answer: Listable<String>? = null
 
         @JvmField
-        var ns: MutableList<String>? = null
+        var ns: Listable<String>? = null
 
         @JvmField
-        var extra: MutableList<String>? = null
+        var extra: Listable<String>? = null
 
         @JvmField
         var method: String? = null
@@ -2366,7 +2736,7 @@ object SingBoxOptions {
         var update_interval: String? = null
 
         @JvmField
-        var download_detour: String? = null
+        var download_detour: OutboundReference? = null
 
     }
 
@@ -2374,7 +2744,7 @@ object SingBoxOptions {
     open class V2RayTransportOptions_V2RayHTTPOptions : V2RayTransportOptions() {
 
         @JvmField
-        var host: MutableList<String>? = null
+        var host: Listable<String>? = null
 
         @JvmField
         var path: String? = null
@@ -2383,7 +2753,7 @@ object SingBoxOptions {
         var method: String? = null
 
         @JvmField
-        var headers: MutableMap<String, MutableList<String>>? = null
+        var headers: MutableMap<String, Listable<String>>? = null
 
         @JvmField
         var idle_timeout: String? = null
@@ -2400,7 +2770,7 @@ object SingBoxOptions {
         var path: String? = null
 
         @JvmField
-        var headers: MutableMap<String, MutableList<String>>? = null
+        var headers: MutableMap<String, Listable<String>>? = null
 
         @JvmField
         var max_early_data: Int? = null
@@ -2442,7 +2812,7 @@ object SingBoxOptions {
         var path: String? = null
 
         @JvmField
-        var headers: MutableMap<String, MutableList<String>>? = null
+        var headers: MutableMap<String, Listable<String>>? = null
 
     }
 
@@ -2460,7 +2830,7 @@ object SingBoxOptions {
         var bind_interface: String? = null
 
         @JvmField
-        var routing_mark: Int? = null
+        var routing_mark: FwMark? = null
 
         @JvmField
         var reuse_addr: Boolean? = null
@@ -2487,7 +2857,7 @@ object SingBoxOptions {
         var udp_fragment: Boolean? = null
 
         @JvmField
-        var udp_timeout: Long? = null
+        var udp_timeout: UDPTimeoutCompat? = null
 
         @JvmField
         var detour: String? = null
@@ -2542,13 +2912,13 @@ object SingBoxOptions {
         var mtu: Int? = null
 
         @JvmField
-        var address: MutableList<String>? = null
+        var address: Listable<String>? = null
 
         @JvmField
         var dns_mode: String? = null
 
         @JvmField
-        var dns_address: MutableList<String>? = null
+        var dns_address: Listable<String>? = null
 
         @JvmField
         var auto_route: Boolean? = null
@@ -2563,13 +2933,13 @@ object SingBoxOptions {
         var auto_redirect: Boolean? = null
 
         @JvmField
-        var auto_redirect_input_mark: Int? = null
+        var auto_redirect_input_mark: FwMark? = null
 
         @JvmField
-        var auto_redirect_output_mark: Int? = null
+        var auto_redirect_output_mark: FwMark? = null
 
         @JvmField
-        var auto_redirect_reset_mark: Int? = null
+        var auto_redirect_reset_mark: FwMark? = null
 
         @JvmField
         var auto_redirect_nfqueue: Int? = null
@@ -2581,58 +2951,58 @@ object SingBoxOptions {
         var exclude_mptcp: Boolean? = null
 
         @JvmField
-        var loopback_address: MutableList<String>? = null
+        var loopback_address: Listable<String>? = null
 
         @JvmField
         var strict_route: Boolean? = null
 
         @JvmField
-        var route_address: MutableList<String>? = null
+        var route_address: Listable<String>? = null
 
         @JvmField
-        var route_address_set: MutableList<String>? = null
+        var route_address_set: Listable<String>? = null
 
         @JvmField
-        var route_exclude_address: MutableList<String>? = null
+        var route_exclude_address: Listable<String>? = null
 
         @JvmField
-        var route_exclude_address_set: MutableList<String>? = null
+        var route_exclude_address_set: Listable<String>? = null
 
         @JvmField
-        var include_interface: MutableList<String>? = null
+        var include_interface: Listable<String>? = null
 
         @JvmField
-        var exclude_interface: MutableList<String>? = null
+        var exclude_interface: Listable<String>? = null
 
         @JvmField
-        var include_uid: MutableList<Int>? = null
+        var include_uid: Listable<Int>? = null
 
         @JvmField
-        var include_uid_range: MutableList<String>? = null
+        var include_uid_range: Listable<String>? = null
 
         @JvmField
-        var exclude_uid: MutableList<Int>? = null
+        var exclude_uid: Listable<Int>? = null
 
         @JvmField
-        var exclude_uid_range: MutableList<String>? = null
+        var exclude_uid_range: Listable<String>? = null
 
         @JvmField
-        var include_android_user: MutableList<Int>? = null
+        var include_android_user: Listable<Int>? = null
 
         @JvmField
-        var include_package: MutableList<String>? = null
+        var include_package: Listable<String>? = null
 
         @JvmField
-        var exclude_package: MutableList<String>? = null
+        var exclude_package: Listable<String>? = null
 
         @JvmField
-        var include_mac_address: MutableList<String>? = null
+        var include_mac_address: Listable<String>? = null
 
         @JvmField
-        var exclude_mac_address: MutableList<String>? = null
+        var exclude_mac_address: Listable<String>? = null
 
         @JvmField
-        var udp_timeout: Long? = null
+        var udp_timeout: UDPTimeoutCompat? = null
 
         @JvmField
         var udp_mapping: Int? = null
@@ -2672,22 +3042,22 @@ object SingBoxOptions {
         var gso: Boolean? = null
 
         @JvmField
-        var inet4_address: MutableList<String>? = null
+        var inet4_address: Listable<String>? = null
 
         @JvmField
-        var inet6_address: MutableList<String>? = null
+        var inet6_address: Listable<String>? = null
 
         @JvmField
-        var inet4_route_address: MutableList<String>? = null
+        var inet4_route_address: Listable<String>? = null
 
         @JvmField
-        var inet6_route_address: MutableList<String>? = null
+        var inet6_route_address: Listable<String>? = null
 
         @JvmField
-        var inet4_route_exclude_address: MutableList<String>? = null
+        var inet4_route_exclude_address: Listable<String>? = null
 
         @JvmField
-        var inet6_route_exclude_address: MutableList<String>? = null
+        var inet6_route_exclude_address: Listable<String>? = null
 
         @JvmField
         var endpoint_independent_nat: Boolean? = null
@@ -2716,10 +3086,10 @@ object SingBoxOptions {
         var server_port: Int? = null
 
         @JvmField
-        var bypass_domain: MutableList<String>? = null
+        var bypass_domain: Listable<String>? = null
 
         @JvmField
-        var match_domain: MutableList<String>? = null
+        var match_domain: Listable<String>? = null
 
     }
 
@@ -2737,7 +3107,7 @@ object SingBoxOptions {
         var bind_interface: String? = null
 
         @JvmField
-        var routing_mark: Int? = null
+        var routing_mark: FwMark? = null
 
         @JvmField
         var reuse_addr: Boolean? = null
@@ -2764,7 +3134,7 @@ object SingBoxOptions {
         var udp_fragment: Boolean? = null
 
         @JvmField
-        var udp_timeout: Long? = null
+        var udp_timeout: UDPTimeoutCompat? = null
 
         @JvmField
         var detour: String? = null
@@ -2792,7 +3162,7 @@ object SingBoxOptions {
         var udp_disable_domain_unmapping: Boolean? = null
 
         @JvmField
-        var network: String? = null
+        var network: NetworkList? = null
 
         @JvmField
         var override_address: String? = null
@@ -2807,7 +3177,7 @@ object SingBoxOptions {
 
         // Generate note: nested type DialerOptions
         @JvmField
-        var detour: String? = null
+        var detour: OutboundReference? = null
 
         // Generate note: nested type AbstractDialerOptions
         @JvmField
@@ -2826,7 +3196,7 @@ object SingBoxOptions {
         var protect_path: String? = null
 
         @JvmField
-        var routing_mark: Int? = null
+        var routing_mark: FwMark? = null
 
         @JvmField
         var reuse_addr: Boolean? = null
@@ -2862,10 +3232,10 @@ object SingBoxOptions {
         var network_strategy: String? = null
 
         @JvmField
-        var network_type: MutableList<String>? = null
+        var network_type: Listable<String>? = null
 
         @JvmField
-        var fallback_network_type: MutableList<String>? = null
+        var fallback_network_type: Listable<String>? = null
 
         @JvmField
         var fallback_delay: String? = null
@@ -2889,7 +3259,7 @@ object SingBoxOptions {
 
         // Generate note: nested type DialerOptions
         @JvmField
-        var detour: String? = null
+        var detour: OutboundReference? = null
 
         // Generate note: nested type AbstractDialerOptions
         @JvmField
@@ -2908,7 +3278,7 @@ object SingBoxOptions {
         var protect_path: String? = null
 
         @JvmField
-        var routing_mark: Int? = null
+        var routing_mark: FwMark? = null
 
         @JvmField
         var reuse_addr: Boolean? = null
@@ -2944,10 +3314,10 @@ object SingBoxOptions {
         var network_strategy: String? = null
 
         @JvmField
-        var network_type: MutableList<String>? = null
+        var network_type: Listable<String>? = null
 
         @JvmField
-        var fallback_network_type: MutableList<String>? = null
+        var fallback_network_type: Listable<String>? = null
 
         @JvmField
         var fallback_delay: String? = null
@@ -2975,7 +3345,7 @@ object SingBoxOptions {
         var plugin_opts: String? = null
 
         @JvmField
-        var network: String? = null
+        var network: NetworkList? = null
 
         @JvmField
         var udp_over_tcp: UDPOverTCPOptions? = null
@@ -2990,7 +3360,7 @@ object SingBoxOptions {
 
         // Generate note: nested type DialerOptions
         @JvmField
-        var detour: String? = null
+        var detour: OutboundReference? = null
 
         // Generate note: nested type AbstractDialerOptions
         @JvmField
@@ -3009,7 +3379,7 @@ object SingBoxOptions {
         var protect_path: String? = null
 
         @JvmField
-        var routing_mark: Int? = null
+        var routing_mark: FwMark? = null
 
         @JvmField
         var reuse_addr: Boolean? = null
@@ -3045,10 +3415,10 @@ object SingBoxOptions {
         var network_strategy: String? = null
 
         @JvmField
-        var network_type: MutableList<String>? = null
+        var network_type: Listable<String>? = null
 
         @JvmField
-        var fallback_network_type: MutableList<String>? = null
+        var fallback_network_type: Listable<String>? = null
 
         @JvmField
         var fallback_delay: String? = null
@@ -3079,11 +3449,11 @@ object SingBoxOptions {
     open class Outbound_SelectorOptions : Outbound() {
 
         @JvmField
-        var outbounds: MutableList<String>? = null
+        var outbounds: MutableList<OutboundReference>? = null
 
         @SerialName("default")
         @JvmField
-        var default_: String? = null
+        var default_: OutboundReference? = null
 
         @JvmField
         var interrupt_exist_connections: Boolean? = null
@@ -3094,7 +3464,7 @@ object SingBoxOptions {
     open class Outbound_URLTestOptions : Outbound() {
 
         @JvmField
-        var outbounds: MutableList<String>? = null
+        var outbounds: MutableList<OutboundReference>? = null
 
         @JvmField
         var url: String? = null
@@ -3118,7 +3488,7 @@ object SingBoxOptions {
 
         // Generate note: nested type DialerOptions
         @JvmField
-        var detour: String? = null
+        var detour: OutboundReference? = null
 
         // Generate note: nested type AbstractDialerOptions
         @JvmField
@@ -3137,7 +3507,7 @@ object SingBoxOptions {
         var protect_path: String? = null
 
         @JvmField
-        var routing_mark: Int? = null
+        var routing_mark: FwMark? = null
 
         @JvmField
         var reuse_addr: Boolean? = null
@@ -3173,10 +3543,10 @@ object SingBoxOptions {
         var network_strategy: String? = null
 
         @JvmField
-        var network_type: MutableList<String>? = null
+        var network_type: Listable<String>? = null
 
         @JvmField
-        var fallback_network_type: MutableList<String>? = null
+        var fallback_network_type: Listable<String>? = null
 
         @JvmField
         var fallback_delay: String? = null
@@ -3201,7 +3571,7 @@ object SingBoxOptions {
         var password: String? = null
 
         @JvmField
-        var network: String? = null
+        var network: NetworkList? = null
 
         @JvmField
         var udp_over_tcp: UDPOverTCPOptions? = null
@@ -3213,7 +3583,7 @@ object SingBoxOptions {
 
         // Generate note: nested type DialerOptions
         @JvmField
-        var detour: String? = null
+        var detour: OutboundReference? = null
 
         // Generate note: nested type AbstractDialerOptions
         @JvmField
@@ -3232,7 +3602,7 @@ object SingBoxOptions {
         var protect_path: String? = null
 
         @JvmField
-        var routing_mark: Int? = null
+        var routing_mark: FwMark? = null
 
         @JvmField
         var reuse_addr: Boolean? = null
@@ -3268,10 +3638,10 @@ object SingBoxOptions {
         var network_strategy: String? = null
 
         @JvmField
-        var network_type: MutableList<String>? = null
+        var network_type: Listable<String>? = null
 
         @JvmField
-        var fallback_network_type: MutableList<String>? = null
+        var fallback_network_type: Listable<String>? = null
 
         @JvmField
         var fallback_delay: String? = null
@@ -3300,7 +3670,7 @@ object SingBoxOptions {
         var path: String? = null
 
         @JvmField
-        var headers: MutableMap<String, MutableList<String>>? = null
+        var headers: MutableMap<String, Listable<String>>? = null
 
         @JvmField
         var version: Int? = null
@@ -3319,7 +3689,7 @@ object SingBoxOptions {
 
         // Generate note: nested type DialerOptions
         @JvmField
-        var detour: String? = null
+        var detour: OutboundReference? = null
 
         // Generate note: nested type AbstractDialerOptions
         @JvmField
@@ -3338,7 +3708,7 @@ object SingBoxOptions {
         var protect_path: String? = null
 
         @JvmField
-        var routing_mark: Int? = null
+        var routing_mark: FwMark? = null
 
         @JvmField
         var reuse_addr: Boolean? = null
@@ -3374,10 +3744,10 @@ object SingBoxOptions {
         var network_strategy: String? = null
 
         @JvmField
-        var network_type: MutableList<String>? = null
+        var network_type: Listable<String>? = null
 
         @JvmField
-        var fallback_network_type: MutableList<String>? = null
+        var fallback_network_type: Listable<String>? = null
 
         @JvmField
         var fallback_delay: String? = null
@@ -3399,7 +3769,7 @@ object SingBoxOptions {
         var password: String? = null
 
         @JvmField
-        var private_key: MutableList<String>? = null
+        var private_key: Listable<String>? = null
 
         @JvmField
         var private_key_path: String? = null
@@ -3408,22 +3778,22 @@ object SingBoxOptions {
         var private_key_passphrase: String? = null
 
         @JvmField
-        var host_key: MutableList<String>? = null
+        var host_key: Listable<String>? = null
 
         @JvmField
-        var host_key_algorithms: MutableList<String>? = null
+        var host_key_algorithms: LegacyListable<String>? = null
 
         @JvmField
         var client_version: String? = null
 
         @JvmField
-        var cipher: MutableList<String>? = null
+        var cipher: Listable<String>? = null
 
         @JvmField
-        var mac: MutableList<String>? = null
+        var mac: Listable<String>? = null
 
         @JvmField
-        var kex_algorithm: MutableList<String>? = null
+        var kex_algorithm: Listable<String>? = null
 
     }
 
@@ -3432,7 +3802,7 @@ object SingBoxOptions {
 
         // Generate note: nested type DialerOptions
         @JvmField
-        var detour: String? = null
+        var detour: OutboundReference? = null
 
         // Generate note: nested type AbstractDialerOptions
         @JvmField
@@ -3451,7 +3821,7 @@ object SingBoxOptions {
         var protect_path: String? = null
 
         @JvmField
-        var routing_mark: Int? = null
+        var routing_mark: FwMark? = null
 
         @JvmField
         var reuse_addr: Boolean? = null
@@ -3487,10 +3857,10 @@ object SingBoxOptions {
         var network_strategy: String? = null
 
         @JvmField
-        var network_type: MutableList<String>? = null
+        var network_type: Listable<String>? = null
 
         @JvmField
-        var fallback_network_type: MutableList<String>? = null
+        var fallback_network_type: Listable<String>? = null
 
         @JvmField
         var fallback_delay: String? = null
@@ -3509,7 +3879,7 @@ object SingBoxOptions {
         var password: String? = null
 
         @JvmField
-        var network: String? = null
+        var network: NetworkList? = null
 
         // Generate note: nested type OutboundTLSOptionsContainer
         @JvmField
@@ -3528,7 +3898,7 @@ object SingBoxOptions {
 
         // Generate note: nested type DialerOptions
         @JvmField
-        var detour: String? = null
+        var detour: OutboundReference? = null
 
         // Generate note: nested type AbstractDialerOptions
         @JvmField
@@ -3547,7 +3917,7 @@ object SingBoxOptions {
         var protect_path: String? = null
 
         @JvmField
-        var routing_mark: Int? = null
+        var routing_mark: FwMark? = null
 
         @JvmField
         var reuse_addr: Boolean? = null
@@ -3583,10 +3953,10 @@ object SingBoxOptions {
         var network_strategy: String? = null
 
         @JvmField
-        var network_type: MutableList<String>? = null
+        var network_type: Listable<String>? = null
 
         @JvmField
-        var fallback_network_type: MutableList<String>? = null
+        var fallback_network_type: Listable<String>? = null
 
         @JvmField
         var fallback_delay: String? = null
@@ -3602,19 +3972,19 @@ object SingBoxOptions {
         var server_port: Int? = null
 
         @JvmField
-        var server_ports: MutableList<String>? = null
+        var server_ports: LegacyListable<String>? = null
 
         @JvmField
         var hop_interval: String? = null
 
         @JvmField
-        var up: String? = null
+        var up: NetworkBytesCompat? = null
 
         @JvmField
         var up_mbps: Int? = null
 
         @JvmField
-        var down: String? = null
+        var down: NetworkBytesCompat? = null
 
         @JvmField
         var down_mbps: Int? = null
@@ -3638,7 +4008,7 @@ object SingBoxOptions {
         var disable_mtu_discovery: Boolean? = null
 
         @JvmField
-        var network: String? = null
+        var network: NetworkList? = null
 
         // Generate note: nested type OutboundTLSOptionsContainer
         @JvmField
@@ -3654,10 +4024,10 @@ object SingBoxOptions {
 
         // Generate note: nested type ReceiveWindowOptions
         @JvmField
-        var stream_receive_window: Int? = null
+        var stream_receive_window: MemoryBytes? = null
 
         @JvmField
-        var connection_receive_window: Int? = null
+        var connection_receive_window: MemoryBytes? = null
 
         @JvmField
         var max_concurrent_streams: Int? = null
@@ -3675,7 +4045,7 @@ object SingBoxOptions {
 
         // Generate note: nested type DialerOptions
         @JvmField
-        var detour: String? = null
+        var detour: OutboundReference? = null
 
         // Generate note: nested type AbstractDialerOptions
         @JvmField
@@ -3694,7 +4064,7 @@ object SingBoxOptions {
         var protect_path: String? = null
 
         @JvmField
-        var routing_mark: Int? = null
+        var routing_mark: FwMark? = null
 
         @JvmField
         var reuse_addr: Boolean? = null
@@ -3730,10 +4100,10 @@ object SingBoxOptions {
         var network_strategy: String? = null
 
         @JvmField
-        var network_type: MutableList<String>? = null
+        var network_type: Listable<String>? = null
 
         @JvmField
-        var fallback_network_type: MutableList<String>? = null
+        var fallback_network_type: Listable<String>? = null
 
         @JvmField
         var fallback_delay: String? = null
@@ -3749,7 +4119,7 @@ object SingBoxOptions {
         var server_port: Int? = null
 
         @JvmField
-        var server_ports: MutableList<String>? = null
+        var server_ports: LegacyListable<String>? = null
 
         @JvmField
         var hop_interval: String? = null
@@ -3770,7 +4140,7 @@ object SingBoxOptions {
         var password: String? = null
 
         @JvmField
-        var network: String? = null
+        var network: NetworkList? = null
 
         // Generate note: nested type OutboundTLSOptionsContainer
         @JvmField
@@ -3786,10 +4156,10 @@ object SingBoxOptions {
 
         // Generate note: nested type ReceiveWindowOptions
         @JvmField
-        var stream_receive_window: Int? = null
+        var stream_receive_window: MemoryBytes? = null
 
         @JvmField
-        var connection_receive_window: Int? = null
+        var connection_receive_window: MemoryBytes? = null
 
         @JvmField
         var max_concurrent_streams: Int? = null
@@ -3819,7 +4189,7 @@ object SingBoxOptions {
 
         // Generate note: nested type DialerOptions
         @JvmField
-        var detour: String? = null
+        var detour: OutboundReference? = null
 
         // Generate note: nested type AbstractDialerOptions
         @JvmField
@@ -3838,7 +4208,7 @@ object SingBoxOptions {
         var protect_path: String? = null
 
         @JvmField
-        var routing_mark: Int? = null
+        var routing_mark: FwMark? = null
 
         @JvmField
         var reuse_addr: Boolean? = null
@@ -3874,10 +4244,10 @@ object SingBoxOptions {
         var network_strategy: String? = null
 
         @JvmField
-        var network_type: MutableList<String>? = null
+        var network_type: Listable<String>? = null
 
         @JvmField
-        var fallback_network_type: MutableList<String>? = null
+        var fallback_network_type: Listable<String>? = null
 
         @JvmField
         var fallback_delay: String? = null
@@ -3914,7 +4284,7 @@ object SingBoxOptions {
         var heartbeat: String? = null
 
         @JvmField
-        var network: String? = null
+        var network: NetworkList? = null
 
         // Generate note: nested type OutboundTLSOptionsContainer
         @JvmField
@@ -3930,10 +4300,10 @@ object SingBoxOptions {
 
         // Generate note: nested type ReceiveWindowOptions
         @JvmField
-        var stream_receive_window: Int? = null
+        var stream_receive_window: MemoryBytes? = null
 
         @JvmField
-        var connection_receive_window: Int? = null
+        var connection_receive_window: MemoryBytes? = null
 
         @JvmField
         var max_concurrent_streams: Int? = null
@@ -3952,7 +4322,7 @@ object SingBoxOptions {
         // Generate note: nested type VLESSOutboundOptions
         // Generate note: nested type DialerOptions
         @JvmField
-        var detour: String? = null
+        var detour: OutboundReference? = null
 
         // Generate note: nested type AbstractDialerOptions
         @JvmField
@@ -3971,7 +4341,7 @@ object SingBoxOptions {
         var protect_path: String? = null
 
         @JvmField
-        var routing_mark: Int? = null
+        var routing_mark: FwMark? = null
 
         @JvmField
         var reuse_addr: Boolean? = null
@@ -4007,10 +4377,10 @@ object SingBoxOptions {
         var network_strategy: String? = null
 
         @JvmField
-        var network_type: MutableList<String>? = null
+        var network_type: Listable<String>? = null
 
         @JvmField
-        var fallback_network_type: MutableList<String>? = null
+        var fallback_network_type: Listable<String>? = null
 
         @JvmField
         var fallback_delay: String? = null
@@ -4032,7 +4402,7 @@ object SingBoxOptions {
         var flow: String? = null
 
         @JvmField
-        var network: String? = null
+        var network: NetworkList? = null
 
         // Generate note: nested type OutboundTLSOptionsContainer
         @JvmField
@@ -4057,7 +4427,7 @@ object SingBoxOptions {
 
         // Generate note: nested type DialerOptions
         @JvmField
-        var detour: String? = null
+        var detour: OutboundReference? = null
 
         // Generate note: nested type AbstractDialerOptions
         @JvmField
@@ -4076,7 +4446,7 @@ object SingBoxOptions {
         var protect_path: String? = null
 
         @JvmField
-        var routing_mark: Int? = null
+        var routing_mark: FwMark? = null
 
         @JvmField
         var reuse_addr: Boolean? = null
@@ -4112,10 +4482,10 @@ object SingBoxOptions {
         var network_strategy: String? = null
 
         @JvmField
-        var network_type: MutableList<String>? = null
+        var network_type: Listable<String>? = null
 
         @JvmField
-        var fallback_network_type: MutableList<String>? = null
+        var fallback_network_type: Listable<String>? = null
 
         @JvmField
         var fallback_delay: String? = null
@@ -4146,7 +4516,7 @@ object SingBoxOptions {
         var authenticated_length: Boolean? = null
 
         @JvmField
-        var network: String? = null
+        var network: NetworkList? = null
 
         // Generate note: nested type OutboundTLSOptionsContainer
         @JvmField
@@ -4168,7 +4538,7 @@ object SingBoxOptions {
 
         // Generate note: nested type DialerOptions
         @JvmField
-        var detour: String? = null
+        var detour: OutboundReference? = null
 
         // Generate note: nested type AbstractDialerOptions
         @JvmField
@@ -4187,7 +4557,7 @@ object SingBoxOptions {
         var protect_path: String? = null
 
         @JvmField
-        var routing_mark: Int? = null
+        var routing_mark: FwMark? = null
 
         @JvmField
         var reuse_addr: Boolean? = null
@@ -4223,10 +4593,10 @@ object SingBoxOptions {
         var network_strategy: String? = null
 
         @JvmField
-        var network_type: MutableList<String>? = null
+        var network_type: Listable<String>? = null
 
         @JvmField
-        var fallback_network_type: MutableList<String>? = null
+        var fallback_network_type: Listable<String>? = null
 
         @JvmField
         var fallback_delay: String? = null
@@ -4267,7 +4637,7 @@ object SingBoxOptions {
 
         // Generate note: nested type DialerOptions
         @JvmField
-        var detour: String? = null
+        var detour: OutboundReference? = null
 
         // Generate note: nested type AbstractDialerOptions
         @JvmField
@@ -4286,7 +4656,7 @@ object SingBoxOptions {
         var protect_path: String? = null
 
         @JvmField
-        var routing_mark: Int? = null
+        var routing_mark: FwMark? = null
 
         @JvmField
         var reuse_addr: Boolean? = null
@@ -4322,10 +4692,10 @@ object SingBoxOptions {
         var network_strategy: String? = null
 
         @JvmField
-        var network_type: MutableList<String>? = null
+        var network_type: Listable<String>? = null
 
         @JvmField
-        var fallback_network_type: MutableList<String>? = null
+        var fallback_network_type: Listable<String>? = null
 
         @JvmField
         var fallback_delay: String? = null
@@ -4356,11 +4726,11 @@ object SingBoxOptions {
     }
 
     @KxsSerializable
-    open class Outbound_NaiveOptions : Outbound() {
+    open class Outbound_MieruOptions : Outbound() {
 
         // Generate note: nested type DialerOptions
         @JvmField
-        var detour: String? = null
+        var detour: OutboundReference? = null
 
         // Generate note: nested type AbstractDialerOptions
         @JvmField
@@ -4379,7 +4749,7 @@ object SingBoxOptions {
         var protect_path: String? = null
 
         @JvmField
-        var routing_mark: Int? = null
+        var routing_mark: FwMark? = null
 
         @JvmField
         var reuse_addr: Boolean? = null
@@ -4415,10 +4785,341 @@ object SingBoxOptions {
         var network_strategy: String? = null
 
         @JvmField
-        var network_type: MutableList<String>? = null
+        var network_type: Listable<String>? = null
 
         @JvmField
-        var fallback_network_type: MutableList<String>? = null
+        var fallback_network_type: Listable<String>? = null
+
+        @JvmField
+        var fallback_delay: String? = null
+
+        @JvmField
+        var domain_strategy: String? = null
+
+        // Generate note: nested type ServerOptions
+        @JvmField
+        var server: String? = null
+
+        @JvmField
+        var server_port: Int? = null
+
+        @JvmField
+        var username: String? = null
+
+        @JvmField
+        var password: String? = null
+
+        @JvmField
+        var multiplexing: String? = null
+
+        @JvmField
+        var traffic_pattern: String? = null
+
+    }
+
+    @KxsSerializable
+    open class Outbound_ShadowQUICOptions : Outbound() {
+
+        // Generate note: nested type DialerOptions
+        @JvmField
+        var detour: OutboundReference? = null
+
+        // Generate note: nested type AbstractDialerOptions
+        @JvmField
+        var bind_interface: String? = null
+
+        @JvmField
+        var inet4_bind_address: String? = null
+
+        @JvmField
+        var inet6_bind_address: String? = null
+
+        @JvmField
+        var bind_address_no_port: Boolean? = null
+
+        @JvmField
+        var protect_path: String? = null
+
+        @JvmField
+        var routing_mark: FwMark? = null
+
+        @JvmField
+        var reuse_addr: Boolean? = null
+
+        @JvmField
+        var netns: String? = null
+
+        @JvmField
+        var connect_timeout: String? = null
+
+        @JvmField
+        var tcp_fast_open: Boolean? = null
+
+        @JvmField
+        var tcp_multi_path: Boolean? = null
+
+        @JvmField
+        var disable_tcp_keep_alive: Boolean? = null
+
+        @JvmField
+        var tcp_keep_alive: String? = null
+
+        @JvmField
+        var tcp_keep_alive_interval: String? = null
+
+        @JvmField
+        var udp_fragment: Boolean? = null
+
+        @JvmField
+        var domain_resolver: DomainResolveOptions? = null
+
+        @JvmField
+        var network_strategy: String? = null
+
+        @JvmField
+        var network_type: Listable<String>? = null
+
+        @JvmField
+        var fallback_network_type: Listable<String>? = null
+
+        @JvmField
+        var fallback_delay: String? = null
+
+        @JvmField
+        var domain_strategy: String? = null
+
+        // Generate note: nested type ServerOptions
+        @JvmField
+        var server: String? = null
+
+        @JvmField
+        var server_port: Int? = null
+
+        @JvmField
+        var tls: ShadowQUICTLSOptions? = null
+
+        @JvmField
+        var congestion_control: String? = null
+
+        @JvmField
+        var brutal: ShadowQUICBrutalOptions? = null
+
+        @JvmField
+        var zero_rtt_handshake: Boolean? = null
+
+        @JvmField
+        var udp_over_stream: Boolean? = null
+
+        @JvmField
+        var initial_packet_size: Int? = null
+
+        @JvmField
+        var min_packet_size: Int? = null
+
+        @JvmField
+        var keep_alive_period: String? = null
+
+        @JvmField
+        var disable_path_mtu_discovery: Boolean? = null
+
+        @JvmField
+        var enable_mtu_black_hole_detection: Boolean? = null
+
+        @JvmField
+        var hop_interval: String? = null
+
+        @JvmField
+        var hop_interval_jitter: String? = null
+
+        @JvmField
+        var fec: ShadowQUICFECOptions? = null
+
+    }
+
+    @KxsSerializable
+    open class Outbound_SunnyQUICOptions : Outbound() {
+
+        // Generate note: nested type DialerOptions
+        @JvmField
+        var detour: OutboundReference? = null
+
+        // Generate note: nested type AbstractDialerOptions
+        @JvmField
+        var bind_interface: String? = null
+
+        @JvmField
+        var inet4_bind_address: String? = null
+
+        @JvmField
+        var inet6_bind_address: String? = null
+
+        @JvmField
+        var bind_address_no_port: Boolean? = null
+
+        @JvmField
+        var protect_path: String? = null
+
+        @JvmField
+        var routing_mark: FwMark? = null
+
+        @JvmField
+        var reuse_addr: Boolean? = null
+
+        @JvmField
+        var netns: String? = null
+
+        @JvmField
+        var connect_timeout: String? = null
+
+        @JvmField
+        var tcp_fast_open: Boolean? = null
+
+        @JvmField
+        var tcp_multi_path: Boolean? = null
+
+        @JvmField
+        var disable_tcp_keep_alive: Boolean? = null
+
+        @JvmField
+        var tcp_keep_alive: String? = null
+
+        @JvmField
+        var tcp_keep_alive_interval: String? = null
+
+        @JvmField
+        var udp_fragment: Boolean? = null
+
+        @JvmField
+        var domain_resolver: DomainResolveOptions? = null
+
+        @JvmField
+        var network_strategy: String? = null
+
+        @JvmField
+        var network_type: Listable<String>? = null
+
+        @JvmField
+        var fallback_network_type: Listable<String>? = null
+
+        @JvmField
+        var fallback_delay: String? = null
+
+        @JvmField
+        var domain_strategy: String? = null
+
+        // Generate note: nested type ServerOptions
+        @JvmField
+        var server: String? = null
+
+        @JvmField
+        var server_port: Int? = null
+
+        // Generate note: nested type OutboundTLSOptionsContainer
+        @JvmField
+        var tls: OutboundTLSOptions? = null
+
+        @JvmField
+        var username: String? = null
+
+        @JvmField
+        var password: String? = null
+
+        @JvmField
+        var extra_paths: MutableList<SunnyQUICExtraPathOptions>? = null
+
+        @JvmField
+        var max_paths: Int? = null
+
+        @JvmField
+        var congestion_control: String? = null
+
+        @JvmField
+        var brutal: ShadowQUICBrutalOptions? = null
+
+        @JvmField
+        var zero_rtt_handshake: Boolean? = null
+
+        @JvmField
+        var udp_over_stream: Boolean? = null
+
+        @JvmField
+        var initial_packet_size: Int? = null
+
+        @JvmField
+        var min_packet_size: Int? = null
+
+        @JvmField
+        var keep_alive_period: String? = null
+
+        @JvmField
+        var disable_path_mtu_discovery: Boolean? = null
+
+    }
+
+    @KxsSerializable
+    open class Outbound_NaiveOptions : Outbound() {
+
+        // Generate note: nested type DialerOptions
+        @JvmField
+        var detour: OutboundReference? = null
+
+        // Generate note: nested type AbstractDialerOptions
+        @JvmField
+        var bind_interface: String? = null
+
+        @JvmField
+        var inet4_bind_address: String? = null
+
+        @JvmField
+        var inet6_bind_address: String? = null
+
+        @JvmField
+        var bind_address_no_port: Boolean? = null
+
+        @JvmField
+        var protect_path: String? = null
+
+        @JvmField
+        var routing_mark: FwMark? = null
+
+        @JvmField
+        var reuse_addr: Boolean? = null
+
+        @JvmField
+        var netns: String? = null
+
+        @JvmField
+        var connect_timeout: String? = null
+
+        @JvmField
+        var tcp_fast_open: Boolean? = null
+
+        @JvmField
+        var tcp_multi_path: Boolean? = null
+
+        @JvmField
+        var disable_tcp_keep_alive: Boolean? = null
+
+        @JvmField
+        var tcp_keep_alive: String? = null
+
+        @JvmField
+        var tcp_keep_alive_interval: String? = null
+
+        @JvmField
+        var udp_fragment: Boolean? = null
+
+        @JvmField
+        var domain_resolver: DomainResolveOptions? = null
+
+        @JvmField
+        var network_strategy: String? = null
+
+        @JvmField
+        var network_type: Listable<String>? = null
+
+        @JvmField
+        var fallback_network_type: Listable<String>? = null
 
         @JvmField
         var fallback_delay: String? = null
@@ -4443,14 +5144,14 @@ object SingBoxOptions {
         var insecure_concurrency: Int? = null
 
         @JvmField
-        var extra_headers: MutableMap<String, MutableList<String>>? = null
+        var extra_headers: MutableMap<String, Listable<String>>? = null
 
         // Generate note: nested type ReceiveWindowOptions
         @JvmField
-        var stream_receive_window: Int? = null
+        var stream_receive_window: MemoryBytes? = null
 
         @JvmField
-        var connection_receive_window: Int? = null
+        var connection_receive_window: MemoryBytes? = null
 
         @JvmField
         var connection_rotation_interval: String? = null
@@ -4469,7 +5170,7 @@ object SingBoxOptions {
         var tls: OutboundTLSOptions? = null
 
         @JvmField
-        var quic_session_receive_window: Int? = null
+        var quic_session_receive_window: MemoryBytes? = null
 
     }
 
@@ -4478,7 +5179,7 @@ object SingBoxOptions {
 
         // Generate note: nested type DialerOptions
         @JvmField
-        var detour: String? = null
+        var detour: OutboundReference? = null
 
         // Generate note: nested type AbstractDialerOptions
         @JvmField
@@ -4497,7 +5198,7 @@ object SingBoxOptions {
         var protect_path: String? = null
 
         @JvmField
-        var routing_mark: Int? = null
+        var routing_mark: FwMark? = null
 
         @JvmField
         var reuse_addr: Boolean? = null
@@ -4533,10 +5234,10 @@ object SingBoxOptions {
         var network_strategy: String? = null
 
         @JvmField
-        var network_type: MutableList<String>? = null
+        var network_type: Listable<String>? = null
 
         @JvmField
-        var fallback_network_type: MutableList<String>? = null
+        var fallback_network_type: Listable<String>? = null
 
         @JvmField
         var fallback_delay: String? = null
@@ -4552,7 +5253,7 @@ object SingBoxOptions {
         var server_port: Int? = null
 
         @JvmField
-        var network: String? = null
+        var network: NetworkListWithICMP? = null
 
         @JvmField
         var username: String? = null
@@ -4584,7 +5285,7 @@ object SingBoxOptions {
         // Generate note: nested type AbstractSnellOutboundOptions
         // Generate note: nested type DialerOptions
         @JvmField
-        var detour: String? = null
+        var detour: OutboundReference? = null
 
         // Generate note: nested type AbstractDialerOptions
         @JvmField
@@ -4603,7 +5304,7 @@ object SingBoxOptions {
         var protect_path: String? = null
 
         @JvmField
-        var routing_mark: Int? = null
+        var routing_mark: FwMark? = null
 
         @JvmField
         var reuse_addr: Boolean? = null
@@ -4639,10 +5340,10 @@ object SingBoxOptions {
         var network_strategy: String? = null
 
         @JvmField
-        var network_type: MutableList<String>? = null
+        var network_type: Listable<String>? = null
 
         @JvmField
-        var fallback_network_type: MutableList<String>? = null
+        var fallback_network_type: Listable<String>? = null
 
         @JvmField
         var fallback_delay: String? = null
@@ -4667,7 +5368,7 @@ object SingBoxOptions {
         var reuse: Boolean? = null
 
         @JvmField
-        var network: String? = null
+        var network: NetworkList? = null
 
         // Generate note: inlined from SnellObfsClientOptions
         @JvmField
@@ -4705,14 +5406,14 @@ object SingBoxOptions {
         var derp_region: Int? = null
 
         @JvmField
-        var derp_servers: MutableList<TailcatDERPServer>? = null
+        var derp_servers: Listable<DERPServerOptions>? = null
 
         @JvmField
         var http_client: HTTPClientOptions? = null
 
         // Generate note: nested type DialerOptions
         @JvmField
-        var detour: String? = null
+        var detour: OutboundReference? = null
 
         // Generate note: nested type AbstractDialerOptions
         @JvmField
@@ -4731,7 +5432,7 @@ object SingBoxOptions {
         var protect_path: String? = null
 
         @JvmField
-        var routing_mark: Int? = null
+        var routing_mark: FwMark? = null
 
         @JvmField
         var reuse_addr: Boolean? = null
@@ -4767,10 +5468,10 @@ object SingBoxOptions {
         var network_strategy: String? = null
 
         @JvmField
-        var network_type: MutableList<String>? = null
+        var network_type: Listable<String>? = null
 
         @JvmField
-        var fallback_network_type: MutableList<String>? = null
+        var fallback_network_type: Listable<String>? = null
 
         @JvmField
         var fallback_delay: String? = null
@@ -4801,10 +5502,116 @@ object SingBoxOptions {
     open class Outbound_BalancerOptions : Outbound() {
 
         @JvmField
-        var outbounds: MutableList<String>? = null
+        var outbounds: MutableList<OutboundReference>? = null
 
         @JvmField
         var interval: String? = null
+
+    }
+
+    @KxsSerializable
+    open class Outbound_PluginOptions : Outbound() {
+
+        // Generate note: nested type DialerOptions
+        @JvmField
+        var detour: OutboundReference? = null
+
+        // Generate note: nested type AbstractDialerOptions
+        @JvmField
+        var bind_interface: String? = null
+
+        @JvmField
+        var inet4_bind_address: String? = null
+
+        @JvmField
+        var inet6_bind_address: String? = null
+
+        @JvmField
+        var bind_address_no_port: Boolean? = null
+
+        @JvmField
+        var protect_path: String? = null
+
+        @JvmField
+        var routing_mark: FwMark? = null
+
+        @JvmField
+        var reuse_addr: Boolean? = null
+
+        @JvmField
+        var netns: String? = null
+
+        @JvmField
+        var connect_timeout: String? = null
+
+        @JvmField
+        var tcp_fast_open: Boolean? = null
+
+        @JvmField
+        var tcp_multi_path: Boolean? = null
+
+        @JvmField
+        var disable_tcp_keep_alive: Boolean? = null
+
+        @JvmField
+        var tcp_keep_alive: String? = null
+
+        @JvmField
+        var tcp_keep_alive_interval: String? = null
+
+        @JvmField
+        var udp_fragment: Boolean? = null
+
+        @JvmField
+        var domain_resolver: DomainResolveOptions? = null
+
+        @JvmField
+        var network_strategy: String? = null
+
+        @JvmField
+        var network_type: Listable<String>? = null
+
+        @JvmField
+        var fallback_network_type: Listable<String>? = null
+
+        @JvmField
+        var fallback_delay: String? = null
+
+        @JvmField
+        var domain_strategy: String? = null
+
+        @JvmField
+        var name: String? = null
+
+        @JvmField
+        var command: Listable<String>? = null
+
+        @JvmField
+        var environment: MutableMap<String, String>? = null
+
+        @JvmField
+        var config: String? = null
+
+        @JvmField
+        var config_name: String? = null
+
+        @JvmField
+        var files: MutableMap<String, String>? = null
+
+        @JvmField
+        var server: String? = null
+
+        @JvmField
+        var server_port: Int? = null
+
+        @JvmField
+        var direct: Boolean? = null
+
+        @JvmField
+        var protect: Boolean? = null
+
+        @JvmField
+        var udp_over_tcp: UDPOverTCPOptions? = null
 
     }
 
@@ -4821,7 +5628,7 @@ object SingBoxOptions {
         var mtu: Int? = null
 
         @JvmField
-        var address: MutableList<String>? = null
+        var address: Listable<String>? = null
 
         @JvmField
         var private_key: String? = null
@@ -4852,7 +5659,7 @@ object SingBoxOptions {
 
         // Generate note: nested type DialerOptions
         @JvmField
-        var detour: String? = null
+        var detour: OutboundReference? = null
 
         // Generate note: nested type AbstractDialerOptions
         @JvmField
@@ -4871,7 +5678,7 @@ object SingBoxOptions {
         var protect_path: String? = null
 
         @JvmField
-        var routing_mark: Int? = null
+        var routing_mark: FwMark? = null
 
         @JvmField
         var reuse_addr: Boolean? = null
@@ -4907,10 +5714,10 @@ object SingBoxOptions {
         var network_strategy: String? = null
 
         @JvmField
-        var network_type: MutableList<String>? = null
+        var network_type: Listable<String>? = null
 
         @JvmField
-        var fallback_network_type: MutableList<String>? = null
+        var fallback_network_type: Listable<String>? = null
 
         @JvmField
         var fallback_delay: String? = null
@@ -4925,7 +5732,7 @@ object SingBoxOptions {
 
         // Generate note: nested type DialerOptions
         @JvmField
-        var detour: String? = null
+        var detour: OutboundReference? = null
 
         // Generate note: nested type AbstractDialerOptions
         @JvmField
@@ -4944,7 +5751,7 @@ object SingBoxOptions {
         var protect_path: String? = null
 
         @JvmField
-        var routing_mark: Int? = null
+        var routing_mark: FwMark? = null
 
         @JvmField
         var reuse_addr: Boolean? = null
@@ -4980,10 +5787,10 @@ object SingBoxOptions {
         var network_strategy: String? = null
 
         @JvmField
-        var network_type: MutableList<String>? = null
+        var network_type: Listable<String>? = null
 
         @JvmField
-        var fallback_network_type: MutableList<String>? = null
+        var fallback_network_type: Listable<String>? = null
 
         @JvmField
         var fallback_delay: String? = null
@@ -5127,7 +5934,7 @@ object SingBoxOptions {
 
         // Generate note: nested type DialerOptions
         @JvmField
-        var detour: String? = null
+        var detour: OutboundReference? = null
 
         // Generate note: nested type AbstractDialerOptions
         @JvmField
@@ -5146,7 +5953,7 @@ object SingBoxOptions {
         var protect_path: String? = null
 
         @JvmField
-        var routing_mark: Int? = null
+        var routing_mark: FwMark? = null
 
         @JvmField
         var reuse_addr: Boolean? = null
@@ -5182,10 +5989,10 @@ object SingBoxOptions {
         var network_strategy: String? = null
 
         @JvmField
-        var network_type: MutableList<String>? = null
+        var network_type: Listable<String>? = null
 
         @JvmField
-        var fallback_network_type: MutableList<String>? = null
+        var fallback_network_type: Listable<String>? = null
 
         @JvmField
         var fallback_delay: String? = null
@@ -5232,7 +6039,7 @@ object SingBoxOptions {
         var remote_random: Boolean? = null
 
         @JvmField
-        var address: MutableList<String>? = null
+        var address: Listable<String>? = null
 
         @JvmField
         var peer_address: String? = null
@@ -5259,7 +6066,7 @@ object SingBoxOptions {
         var static_challenge_echo: Boolean? = null
 
         @JvmField
-        var static_key: MutableList<String>? = null
+        var static_key: Listable<String>? = null
 
         @JvmField
         var static_key_path: String? = null
@@ -5274,7 +6081,7 @@ object SingBoxOptions {
         var cipher: String? = null
 
         @JvmField
-        var data_ciphers: MutableList<String>? = null
+        var data_ciphers: LegacyListable<String>? = null
 
         @JvmField
         var data_ciphers_fallback: String? = null
@@ -5316,7 +6123,7 @@ object SingBoxOptions {
         var pull_filters: MutableList<OpenVPNPullFilterOptions>? = null
 
         @JvmField
-        var routes: MutableList<String>? = null
+        var routes: LegacyListable<String>? = null
 
         @JvmField
         var route_gateway: String? = null
@@ -5328,7 +6135,7 @@ object SingBoxOptions {
         var redirect_gateway: Boolean? = null
 
         @JvmField
-        var redirect_gateway_flags: MutableList<String>? = null
+        var redirect_gateway_flags: LegacyListable<String>? = null
 
         @JvmField
         var redirect_private: Boolean? = null
@@ -5367,7 +6174,7 @@ object SingBoxOptions {
         var explicit_exit_notify: Int? = null
 
         @JvmField
-        var udp_timeout: Long? = null
+        var udp_timeout: UDPTimeoutCompat? = null
 
         @JvmField
         var on_demand: Boolean? = null
@@ -5379,7 +6186,7 @@ object SingBoxOptions {
 
         // Generate note: nested type DialerOptions
         @JvmField
-        var detour: String? = null
+        var detour: OutboundReference? = null
 
         // Generate note: nested type AbstractDialerOptions
         @JvmField
@@ -5398,7 +6205,7 @@ object SingBoxOptions {
         var protect_path: String? = null
 
         @JvmField
-        var routing_mark: Int? = null
+        var routing_mark: FwMark? = null
 
         @JvmField
         var reuse_addr: Boolean? = null
@@ -5434,10 +6241,10 @@ object SingBoxOptions {
         var network_strategy: String? = null
 
         @JvmField
-        var network_type: MutableList<String>? = null
+        var network_type: Listable<String>? = null
 
         @JvmField
-        var fallback_network_type: MutableList<String>? = null
+        var fallback_network_type: Listable<String>? = null
 
         @JvmField
         var fallback_delay: String? = null
@@ -5488,7 +6295,7 @@ object SingBoxOptions {
         var path: String? = null
 
         @JvmField
-        var headers: MutableMap<String, MutableList<String>>? = null
+        var headers: MutableMap<String, Listable<String>>? = null
 
         @JvmField
         var version: Int? = null
@@ -5500,13 +6307,13 @@ object SingBoxOptions {
         var http2_connect_mode: String? = null
 
         @JvmField
-        var capsule_include_context_id: Boolean? = null
+        var disable_capsule_context_id: Boolean? = null
 
         @JvmField
-        var address: MutableList<String>? = null
+        var address: Listable<String>? = null
 
         @JvmField
-        var advertise_routes: MutableList<String>? = null
+        var advertise_routes: Listable<String>? = null
 
         @JvmField
         var udp_timeout: String? = null
@@ -5525,7 +6332,7 @@ object SingBoxOptions {
 
         // Generate note: nested type DialerOptions
         @JvmField
-        var detour: String? = null
+        var detour: OutboundReference? = null
 
         // Generate note: nested type AbstractDialerOptions
         @JvmField
@@ -5544,7 +6351,7 @@ object SingBoxOptions {
         var protect_path: String? = null
 
         @JvmField
-        var routing_mark: Int? = null
+        var routing_mark: FwMark? = null
 
         @JvmField
         var reuse_addr: Boolean? = null
@@ -5580,10 +6387,10 @@ object SingBoxOptions {
         var network_strategy: String? = null
 
         @JvmField
-        var network_type: MutableList<String>? = null
+        var network_type: Listable<String>? = null
 
         @JvmField
-        var fallback_network_type: MutableList<String>? = null
+        var fallback_network_type: Listable<String>? = null
 
         @JvmField
         var fallback_delay: String? = null
@@ -5616,13 +6423,28 @@ object SingBoxOptions {
         var exit_node_allow_lan_access: Boolean? = null
 
         @JvmField
-        var advertise_routes: MutableList<String>? = null
+        var advertise_routes: Listable<String>? = null
 
         @JvmField
         var advertise_exit_node: Boolean? = null
 
         @JvmField
-        var advertise_tags: MutableList<String>? = null
+        var advertise_tags: LegacyListable<String>? = null
+
+        @JvmField
+        var derp_dialer: DialerOptions? = null
+
+        @JvmField
+        var derp_region: Int? = null
+
+        @JvmField
+        var derp_servers: Listable<DERPServerOptions>? = null
+
+        @JvmField
+        var disable_control_derp_servers: Boolean? = null
+
+        @JvmField
+        var wireguard_dialer: DialerOptions? = null
 
         @JvmField
         var listen_port: Int? = null
@@ -5643,7 +6465,7 @@ object SingBoxOptions {
         var system_interface_mtu: Int? = null
 
         @JvmField
-        var udp_timeout: Long? = null
+        var udp_timeout: UDPTimeoutCompat? = null
 
         @JvmField
         var ssh_server: TailscaleSSHServerOptions? = null
@@ -5657,11 +6479,11 @@ object SingBoxOptions {
     }
 
     @KxsSerializable
-    open class Endpoint_IKEv2ClientOptions : Endpoint() {
+    open class Endpoint_NetBirdOptions : Endpoint() {
 
         // Generate note: nested type DialerOptions
         @JvmField
-        var detour: String? = null
+        var detour: OutboundReference? = null
 
         // Generate note: nested type AbstractDialerOptions
         @JvmField
@@ -5680,7 +6502,7 @@ object SingBoxOptions {
         var protect_path: String? = null
 
         @JvmField
-        var routing_mark: Int? = null
+        var routing_mark: FwMark? = null
 
         @JvmField
         var reuse_addr: Boolean? = null
@@ -5716,10 +6538,140 @@ object SingBoxOptions {
         var network_strategy: String? = null
 
         @JvmField
-        var network_type: MutableList<String>? = null
+        var network_type: Listable<String>? = null
 
         @JvmField
-        var fallback_network_type: MutableList<String>? = null
+        var fallback_network_type: Listable<String>? = null
+
+        @JvmField
+        var fallback_delay: String? = null
+
+        @JvmField
+        var domain_strategy: String? = null
+
+        @JvmField
+        var system: Boolean? = null
+
+        @JvmField
+        var name: String? = null
+
+        @JvmField
+        var mtu: Int? = null
+
+        @JvmField
+        var udp_mapping: Int? = null
+
+        @JvmField
+        var udp_filtering: Int? = null
+
+        @JvmField
+        var udp_nat_max: Int? = null
+
+        @JvmField
+        var state_directory: String? = null
+
+        @JvmField
+        var management_url: String? = null
+
+        @JvmField
+        var setup_key: String? = null
+
+        @JvmField
+        var hostname: String? = null
+
+        @JvmField
+        var extra_dns_labels: Listable<String>? = null
+
+        @JvmField
+        var pre_shared_key: String? = null
+
+        @JvmField
+        var post_quantum: String? = null
+
+        @JvmField
+        var listen_port: Int? = null
+
+        @JvmField
+        var exit_node: String? = null
+
+        @JvmField
+        var relay_dialer: DialerOptions? = null
+
+        @JvmField
+        var wireguard_dialer: DialerOptions? = null
+
+        @JvmField
+        var udp_timeout: String? = null
+
+        @JvmField
+        var on_demand: Boolean? = null
+
+    }
+
+    @KxsSerializable
+    open class Endpoint_IKEv2ClientOptions : Endpoint() {
+
+        // Generate note: nested type DialerOptions
+        @JvmField
+        var detour: OutboundReference? = null
+
+        // Generate note: nested type AbstractDialerOptions
+        @JvmField
+        var bind_interface: String? = null
+
+        @JvmField
+        var inet4_bind_address: String? = null
+
+        @JvmField
+        var inet6_bind_address: String? = null
+
+        @JvmField
+        var bind_address_no_port: Boolean? = null
+
+        @JvmField
+        var protect_path: String? = null
+
+        @JvmField
+        var routing_mark: FwMark? = null
+
+        @JvmField
+        var reuse_addr: Boolean? = null
+
+        @JvmField
+        var netns: String? = null
+
+        @JvmField
+        var connect_timeout: String? = null
+
+        @JvmField
+        var tcp_fast_open: Boolean? = null
+
+        @JvmField
+        var tcp_multi_path: Boolean? = null
+
+        @JvmField
+        var disable_tcp_keep_alive: Boolean? = null
+
+        @JvmField
+        var tcp_keep_alive: String? = null
+
+        @JvmField
+        var tcp_keep_alive_interval: String? = null
+
+        @JvmField
+        var udp_fragment: Boolean? = null
+
+        @JvmField
+        var domain_resolver: DomainResolveOptions? = null
+
+        @JvmField
+        var network_strategy: String? = null
+
+        @JvmField
+        var network_type: Listable<String>? = null
+
+        @JvmField
+        var fallback_network_type: Listable<String>? = null
 
         @JvmField
         var fallback_delay: String? = null
@@ -5755,10 +6707,10 @@ object SingBoxOptions {
 
         // Generate note: nested type IKEv2ProtocolOptions
         @JvmField
-        var ike_proposals: MutableList<String>? = null
+        var ike_proposals: Listable<String>? = null
 
         @JvmField
-        var esp_proposals: MutableList<String>? = null
+        var esp_proposals: Listable<String>? = null
 
         @JvmField
         var post_quantum: String? = null
@@ -5791,7 +6743,7 @@ object SingBoxOptions {
         var remote_id: String? = null
 
         @JvmField
-        var certificate: MutableList<String>? = null
+        var certificate: Listable<String>? = null
 
         @JvmField
         var certificate_path: String? = null
@@ -5806,13 +6758,13 @@ object SingBoxOptions {
         var password: String? = null
 
         @JvmField
-        var client_certificate: MutableList<String>? = null
+        var client_certificate: Listable<String>? = null
 
         @JvmField
         var client_certificate_path: String? = null
 
         @JvmField
-        var client_key: MutableList<String>? = null
+        var client_key: Listable<String>? = null
 
         @JvmField
         var client_key_path: String? = null
@@ -5833,7 +6785,7 @@ object SingBoxOptions {
 
         // Generate note: nested type DialerOptions
         @JvmField
-        var detour: String? = null
+        var detour: OutboundReference? = null
 
         // Generate note: nested type AbstractDialerOptions
         @JvmField
@@ -5852,7 +6804,7 @@ object SingBoxOptions {
         var protect_path: String? = null
 
         @JvmField
-        var routing_mark: Int? = null
+        var routing_mark: FwMark? = null
 
         @JvmField
         var reuse_addr: Boolean? = null
@@ -5888,10 +6840,10 @@ object SingBoxOptions {
         var network_strategy: String? = null
 
         @JvmField
-        var network_type: MutableList<String>? = null
+        var network_type: Listable<String>? = null
 
         @JvmField
-        var fallback_network_type: MutableList<String>? = null
+        var fallback_network_type: Listable<String>? = null
 
         @JvmField
         var fallback_delay: String? = null
@@ -5926,7 +6878,7 @@ object SingBoxOptions {
         var udp_nat_max: Int? = null
 
         @JvmField
-        var auth_methods: MutableList<String>? = null
+        var auth_methods: Listable<String>? = null
 
         @JvmField
         var mppe: Boolean? = null
@@ -5972,7 +6924,7 @@ object SingBoxOptions {
         var bind_interface: String? = null
 
         @JvmField
-        var routing_mark: Int? = null
+        var routing_mark: FwMark? = null
 
         @JvmField
         var reuse_addr: Boolean? = null
@@ -5999,7 +6951,7 @@ object SingBoxOptions {
         var udp_fragment: Boolean? = null
 
         @JvmField
-        var udp_timeout: Long? = null
+        var udp_timeout: UDPTimeoutCompat? = null
 
         @JvmField
         var detour: String? = null
@@ -6030,7 +6982,7 @@ object SingBoxOptions {
         var secret: String? = null
 
         @JvmField
-        var access_control_allow_origin: MutableList<String>? = null
+        var access_control_allow_origin: Listable<String>? = null
 
         @JvmField
         var access_control_allow_private_network: Boolean? = null
@@ -6069,7 +7021,7 @@ object SingBoxOptions {
         var bind_interface: String? = null
 
         @JvmField
-        var routing_mark: Int? = null
+        var routing_mark: FwMark? = null
 
         @JvmField
         var reuse_addr: Boolean? = null
@@ -6096,7 +7048,7 @@ object SingBoxOptions {
         var udp_fragment: Boolean? = null
 
         @JvmField
-        var udp_timeout: Long? = null
+        var udp_timeout: UDPTimeoutCompat? = null
 
         @JvmField
         var detour: String? = null
@@ -6133,7 +7085,7 @@ object SingBoxOptions {
         var socks_port: Int? = null
 
         @JvmField
-        var allowed_ssids: MutableList<String>? = null
+        var allowed_ssids: Listable<String>? = null
 
     }
 
@@ -6141,10 +7093,10 @@ object SingBoxOptions {
     open class NewDNSServerOptions_HostsDNSServerOptions : NewDNSServerOptions() {
 
         @JvmField
-        var path: MutableList<String>? = null
+        var path: Listable<String>? = null
 
         @JvmField
-        var predefined: MutableMap<String, MutableList<String>>? = null
+        var predefined: MutableMap<String, Listable<String>>? = null
 
     }
 
@@ -6154,7 +7106,7 @@ object SingBoxOptions {
         // Generate note: nested type RawLocalDNSServerOptions
         // Generate note: nested type DialerOptions
         @JvmField
-        var detour: String? = null
+        var detour: OutboundReference? = null
 
         // Generate note: nested type AbstractDialerOptions
         @JvmField
@@ -6173,7 +7125,7 @@ object SingBoxOptions {
         var protect_path: String? = null
 
         @JvmField
-        var routing_mark: Int? = null
+        var routing_mark: FwMark? = null
 
         @JvmField
         var reuse_addr: Boolean? = null
@@ -6209,10 +7161,10 @@ object SingBoxOptions {
         var network_strategy: String? = null
 
         @JvmField
-        var network_type: MutableList<String>? = null
+        var network_type: Listable<String>? = null
 
         @JvmField
-        var fallback_network_type: MutableList<String>? = null
+        var fallback_network_type: Listable<String>? = null
 
         @JvmField
         var fallback_delay: String? = null
@@ -6224,7 +7176,7 @@ object SingBoxOptions {
         var prefer_go: Boolean? = null
 
         @JvmField
-        var neighbor_domain: MutableList<String>? = null
+        var neighbor_domain: Listable<String>? = null
 
     }
 
@@ -6234,7 +7186,7 @@ object SingBoxOptions {
         // Generate note: nested type RawLocalDNSServerOptions
         // Generate note: nested type DialerOptions
         @JvmField
-        var detour: String? = null
+        var detour: OutboundReference? = null
 
         // Generate note: nested type AbstractDialerOptions
         @JvmField
@@ -6253,7 +7205,7 @@ object SingBoxOptions {
         var protect_path: String? = null
 
         @JvmField
-        var routing_mark: Int? = null
+        var routing_mark: FwMark? = null
 
         @JvmField
         var reuse_addr: Boolean? = null
@@ -6289,10 +7241,10 @@ object SingBoxOptions {
         var network_strategy: String? = null
 
         @JvmField
-        var network_type: MutableList<String>? = null
+        var network_type: Listable<String>? = null
 
         @JvmField
-        var fallback_network_type: MutableList<String>? = null
+        var fallback_network_type: Listable<String>? = null
 
         @JvmField
         var fallback_delay: String? = null
@@ -6316,7 +7268,7 @@ object SingBoxOptions {
         // Generate note: nested type RawLocalDNSServerOptions
         // Generate note: nested type DialerOptions
         @JvmField
-        var detour: String? = null
+        var detour: OutboundReference? = null
 
         // Generate note: nested type AbstractDialerOptions
         @JvmField
@@ -6335,7 +7287,7 @@ object SingBoxOptions {
         var protect_path: String? = null
 
         @JvmField
-        var routing_mark: Int? = null
+        var routing_mark: FwMark? = null
 
         @JvmField
         var reuse_addr: Boolean? = null
@@ -6371,10 +7323,10 @@ object SingBoxOptions {
         var network_strategy: String? = null
 
         @JvmField
-        var network_type: MutableList<String>? = null
+        var network_type: Listable<String>? = null
 
         @JvmField
-        var fallback_network_type: MutableList<String>? = null
+        var fallback_network_type: Listable<String>? = null
 
         @JvmField
         var fallback_delay: String? = null
@@ -6403,7 +7355,7 @@ object SingBoxOptions {
         // Generate note: nested type RawLocalDNSServerOptions
         // Generate note: nested type DialerOptions
         @JvmField
-        var detour: String? = null
+        var detour: OutboundReference? = null
 
         // Generate note: nested type AbstractDialerOptions
         @JvmField
@@ -6422,7 +7374,7 @@ object SingBoxOptions {
         var protect_path: String? = null
 
         @JvmField
-        var routing_mark: Int? = null
+        var routing_mark: FwMark? = null
 
         @JvmField
         var reuse_addr: Boolean? = null
@@ -6458,10 +7410,10 @@ object SingBoxOptions {
         var network_strategy: String? = null
 
         @JvmField
-        var network_type: MutableList<String>? = null
+        var network_type: Listable<String>? = null
 
         @JvmField
-        var fallback_network_type: MutableList<String>? = null
+        var fallback_network_type: Listable<String>? = null
 
         @JvmField
         var fallback_delay: String? = null
@@ -6487,7 +7439,7 @@ object SingBoxOptions {
         var method: String? = null
 
         @JvmField
-        var headers: MutableMap<String, MutableList<String>>? = null
+        var headers: MutableMap<String, Listable<String>>? = null
 
     }
 
@@ -6509,7 +7461,7 @@ object SingBoxOptions {
         // Generate note: nested type RawLocalDNSServerOptions
         // Generate note: nested type DialerOptions
         @JvmField
-        var detour: String? = null
+        var detour: OutboundReference? = null
 
         // Generate note: nested type AbstractDialerOptions
         @JvmField
@@ -6528,7 +7480,7 @@ object SingBoxOptions {
         var protect_path: String? = null
 
         @JvmField
-        var routing_mark: Int? = null
+        var routing_mark: FwMark? = null
 
         @JvmField
         var reuse_addr: Boolean? = null
@@ -6564,10 +7516,10 @@ object SingBoxOptions {
         var network_strategy: String? = null
 
         @JvmField
-        var network_type: MutableList<String>? = null
+        var network_type: Listable<String>? = null
 
         @JvmField
-        var fallback_network_type: MutableList<String>? = null
+        var fallback_network_type: Listable<String>? = null
 
         @JvmField
         var fallback_delay: String? = null
@@ -6579,10 +7531,10 @@ object SingBoxOptions {
         var prefer_go: Boolean? = null
 
         @JvmField
-        var neighbor_domain: MutableList<String>? = null
+        var neighbor_domain: Listable<String>? = null
 
         @JvmField
-        var `interface`: MutableList<String>? = null
+        var `interface`: Listable<String>? = null
 
     }
 
@@ -6616,6 +7568,20 @@ object SingBoxOptions {
 
     @KxsSerializable
     open class NewDNSServerOptions_TailscaleDNSServerOptions : NewDNSServerOptions() {
+
+        @JvmField
+        var endpoint: String? = null
+
+        @JvmField
+        var accept_default_resolvers: Boolean? = null
+
+        @JvmField
+        var accept_search_domain: Boolean? = null
+
+    }
+
+    @KxsSerializable
+    open class NewDNSServerOptions_NetBirdDNSServerOptions : NewDNSServerOptions() {
 
         @JvmField
         var endpoint: String? = null

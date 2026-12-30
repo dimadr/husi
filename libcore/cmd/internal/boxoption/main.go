@@ -93,6 +93,7 @@ var boxList = []any{
 	option.HeadlessRule{},
 
 	// Shared
+	option.DialerOptions{},
 	option.UDPOverTCPOptions{},
 	option.OutboundMultiplexOptions{},
 	option.BrutalOptions{},
@@ -119,7 +120,7 @@ var boxList = []any{
 	option.OpenVPNRemoteOptions{},
 	option.OpenVPNPullFilterOptions{},
 	option.TailscaleSSHServerOptions{},
-	option.TailcatDERPServer{},
+	option.DERPServerOptions{},
 	option.IKEv2ClientEAPTLSOptions{},
 	option.SSTPClientEAPTLSOptions{},
 	// option.V2RayTransportOptions{},
@@ -129,6 +130,11 @@ var boxList = []any{
 	option.HTTPClient{},
 	option.HTTPClientOptions{},
 	option.NetworkNamespace{},
+	pluginoption.ShadowQUICTLSOptions{},
+	pluginoption.ShadowQUICBrutalOptions{},
+	pluginoption.ShadowQUICFECOptions{},
+	pluginoption.ShadowQUICFECDirectionOptions{},
+	pluginoption.SunnyQUICExtraPathOptions{},
 
 	// MITM
 	// option.MITMOptions{},
@@ -189,12 +195,16 @@ var outboundList = []any{
 	option.VMessOutboundOptions{},
 	option.AnyTLSOutboundOptions{},
 	pluginoption.JuicityOutboundOptions{},
+	pluginoption.MieruOutboundOptions{},
+	pluginoption.ShadowQUICOutboundOptions{},
+	pluginoption.SunnyQUICOutboundOptions{},
 	option.NaiveOutboundOptions{},
 	pluginoption.TrustTunnelOutboundOptions{},
 	option.SnellOutboundOptions{},
 	option.TailcatOutboundOptions{},
 	option.BridgeOutboundOptions{},
 	pluginoption.BalancerOutboundOptions{},
+	pluginoption.PluginOutboundOptions{},
 }
 
 var endpointList = []any{
@@ -203,6 +213,7 @@ var endpointList = []any{
 	option.OpenVPNClientEndpointOptions{},
 	option.MASQUEClientEndpointOptions{},
 	option.TailscaleEndpointOptions{},
+	option.NetBirdEndpointOptions{},
 	option.IKEv2ClientEndpointOptions{},
 	option.SSTPClientEndpointOptions{},
 }
@@ -278,6 +289,7 @@ var newDNSServerList = []any{
 	option.OpenConnectDNSServerOptions{},
 	option.OpenVPNDNSServerOptions{},
 	option.TailscaleDNSServerOptions{},
+	option.NetBirdDNSServerOptions{},
 	option.IKEv2DNSServerOptions{},
 	option.SSTPDNSServerOptions{},
 }

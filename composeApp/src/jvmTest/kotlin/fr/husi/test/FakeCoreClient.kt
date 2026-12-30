@@ -2,6 +2,7 @@ package fr.husi.test
 
 import fr.husi.core.CoreClient
 import fr.husi.core.ServiceEvent
+import fr.husi.ui.vpn.NetBirdControl
 import fr.husi.proto.daemon.ClashMode
 import fr.husi.proto.daemon.ClashModeStatus
 import fr.husi.proto.daemon.ConnectionEvents
@@ -32,7 +33,7 @@ import fr.husi.proto.v1.GetDaemonInfoResponse
 import fr.husi.proto.v1.GetVersionResponse
 import fr.husi.proto.v1.Ownership
 import fr.husi.proto.v1.PingProtocol
-import fr.husi.proto.v1.PluginProcessSpec
+import fr.husi.proto.v1.PluginRuntime
 import fr.husi.proto.v1.RootCertificateStore
 import fr.husi.proto.v1.SchemaKind
 import fr.husi.proto.v1.SetSystemProxyRequest
@@ -86,10 +87,17 @@ open class FakeCoreClient : CoreClient {
 
     override fun subscribeClashMode(): Flow<ClashMode> = emptyFlow()
     override suspend fun setClashMode(mode: String) = Unit
+    override var netBird: NetBirdControl? = null
+
     override fun subscribeVPNStatus(): Flow<VPNStatusUpdate> = vpnStatusFlow
     override suspend fun submitVPNAuthResponse(submission: VPNAuthResponseSubmission) {
         lastVPNSubmission = submission
         submitVPNThrowable?.let { throw it }
+    }
+
+    override suspend fun requestVPNDeviceCode(endpointTag: String, challengeId: String) {
+        lastVPNDeviceCodeRequest = endpointTag to challengeId
+        requestVPNDeviceCodeThrowable?.let { throw it }
     }
 
     override suspend fun cancelVPNAuthChallenge(endpointTag: String, challengeId: String) {
@@ -200,6 +208,8 @@ open class FakeCoreClient : CoreClient {
     }
 
     var lastVPNSubmission: VPNAuthResponseSubmission? = null
+    var lastVPNDeviceCodeRequest: Pair<String, String>? = null
+    var requestVPNDeviceCodeThrowable: Throwable? = null
     var lastVPNCancel: Pair<String, String>? = null
     var submitVPNThrowable: Throwable? = null
     var cancelVPNThrowable: Throwable? = null
@@ -245,7 +255,7 @@ open class FakeCoreClient : CoreClient {
         link: String,
         timeoutMs: Int,
         options: URLTestOptions,
-        plugins: List<PluginProcessSpec>,
+        pluginRuntime: PluginRuntime?,
     ): Int = 0
 
     override suspend fun checkConfig(config: String) = Unit

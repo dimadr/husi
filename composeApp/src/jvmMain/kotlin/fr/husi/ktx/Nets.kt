@@ -1,10 +1,12 @@
+@file:OptIn(ExperimentalStdlibApi::class)
+
 package fr.husi.ktx
 
 import fr.husi.DOMAIN_STRATEGY_AUTO
 import fr.husi.database.DataStore
 import fr.husi.fmt.LOCALHOST4
 import fr.husi.fmt.LOCALHOST_NAME
-import fr.husi.fmt.SingBoxConstants
+import fr.husi.fmt.singbox.SingBoxConstants
 import io.github.xchacha20_poly1305.kpuri.Url
 import io.github.xchacha20_poly1305.kpuri.buildUrl
 import java.net.Inet4Address
@@ -38,9 +40,7 @@ suspend fun localProxyURL(scheme: String): Url {
     }
 }
 
-suspend fun currentSocks5(): Url? = if (!DataStore.serviceState.connected) {
-    null
-} else {
+suspend fun currentSocks5(): Url? = ifOrNull(DataStore.serviceState.connected) {
     localProxyURL("socks5")
 }
 

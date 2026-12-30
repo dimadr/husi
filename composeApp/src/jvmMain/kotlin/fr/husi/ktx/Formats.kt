@@ -8,6 +8,7 @@ import fr.husi.fmt.hysteria.parseHysteria1
 import fr.husi.fmt.hysteria.parseHysteria2
 import fr.husi.fmt.juicity.parseJuicity
 import fr.husi.fmt.mieru.parseMieru
+import fr.husi.fmt.mieru.parseMieruStandard
 import fr.husi.fmt.naive.parseNaive
 import fr.husi.fmt.parseUniversal
 import fr.husi.fmt.shadowquic.parseShadowQUIC
@@ -17,12 +18,14 @@ import fr.husi.fmt.trojan.parseTrojan
 import fr.husi.fmt.trusttunnel.parseTrustTunnel
 import fr.husi.fmt.tuic.parseTuic
 import fr.husi.fmt.v2ray.parseV2Ray
+import okio.Buffer
 import okio.ByteString.Companion.decodeBase64
 import okio.ByteString.Companion.encodeUtf8
 import okio.ByteString.Companion.toByteString
-import java.io.ByteArrayOutputStream
-import java.util.zip.Deflater
-import java.util.zip.Inflater
+import okio.Deflater
+import okio.buffer
+import okio.deflate
+import okio.inflate
 
 fun String.b64EncodeUrlSafe(): String {
     return encodeUtf8().base64Url()
@@ -57,35 +60,16 @@ fun String.b64DecodeToString(): String {
 // zlib
 
 fun ByteArray.zlibCompress(level: Int): ByteArray {
-    // Compress the bytes
-    // 1 to 4 bytes/char for UTF-8
-    val output = ByteArray(size * 4)
-    val compressor = Deflater(level).apply {
-        setInput(this@zlibCompress)
-        finish()
+    val output = Buffer()
+    output.deflate(Deflater(level)).buffer().use {
+        it.write(this)
     }
-    val compressedDataLength: Int = compressor.deflate(output)
-    compressor.end()
-    return output.copyOfRange(0, compressedDataLength)
+    return output.readByteArray()
 }
 
 fun ByteArray.zlibDecompress(): ByteArray {
-    val inflater = Inflater()
-    val outputStream = ByteArrayOutputStream()
-
-    return outputStream.use {
-        val buffer = ByteArray(1024)
-
-        inflater.setInput(this)
-
-        var count = -1
-        while (count != 0) {
-            count = inflater.inflate(buffer)
-            outputStream.write(buffer, 0, count)
-        }
-
-        inflater.end()
-        outputStream.toByteArray()
+    return Buffer().write(this).inflate().buffer().use {
+        it.readByteArray()
     }
 }
 
@@ -215,6 +199,15 @@ suspend fun parseProxies(text: String, allowHusiLinks: Boolean = true): List<Abs
                 Logs.d("Try parse ShadowQUIC link: $this")
                 runCatching {
                     entities.add(parseShadowQUIC(this))
+                }.onFailure {
+                    Logs.w(it)
+                }
+            }
+
+            "mieru" -> {
+                Logs.d("Try parse Mieru standard link: $this")
+                runCatching {
+                    entities.addAll(parseMieruStandard(this))
                 }.onFailure {
                     Logs.w(it)
                 }

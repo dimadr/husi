@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalStdlibApi::class)
+
 package fr.husi.vpn
 
 import fr.husi.proto.daemon.VPNAuthChallenge
@@ -12,9 +14,13 @@ import fr.husi.proto.daemon.VPNEndpointStatus
 import fr.husi.proto.daemon.VPNStatusUpdate
 import fr.husi.proto.daemon.VPNTunnelInfo
 
-fun VPNStatusUpdate.toEndpointStates(): List<VpnEndpointState> = endpoints.map { it.toState() }
+fun VPNStatusUpdate.toEndpointStates(isRemote: Boolean = false): List<VpnEndpointState> {
+    return endpoints.map {
+        it.toState(isRemote)
+    }
+}
 
-fun VPNEndpointStatus.toState() = VpnEndpointState(
+fun VPNEndpointStatus.toState(isRemote: Boolean = false) = VpnEndpointState(
     tag = endpointTag,
     endpointType = endpointType,
     protocolName = protocolName,
@@ -23,7 +29,7 @@ fun VPNEndpointStatus.toState() = VpnEndpointState(
     error = error,
     lastError = lastError,
     tunnelInfo = tunnelInfo?.toState(),
-    authChallenge = authChallenge?.toState(),
+    authChallenge = authChallenge?.toState(isRemote, endpointType),
 )
 
 fun VPNTunnelInfo.toState() = VpnTunnelInfoState(
@@ -42,17 +48,38 @@ fun VPNTunnelInfo.toState() = VpnTunnelInfoState(
     connectedSince = connectedSince,
 )
 
-fun VPNAuthChallenge.toState() = VpnAuthChallengeState(
-    id = id,
-    banner = banner,
-    message = message,
-    error = error,
-    deadline = deadline,
-    username = username,
-    form = form?.toState(),
-    browser = browser?.toState(),
-    openUrl = openURL,
-)
+@Suppress("DEPRECATION")
+fun VPNAuthChallenge.toState(
+    isRemote: Boolean = false,
+    endpointType: String = "",
+): VpnAuthChallengeState {
+    val source = links
+    val urls = source?.urls?.filter { it.url.isNotEmpty() }.orEmpty()
+    val visibleLinks = when {
+        source != null -> VpnAuthLinksState(
+            urls = urls.filterNot { isRemote && it.local }.map {
+                VpnAuthUrlState(it.url, it.local, it.code, it.deadline)
+            },
+            canRequestDeviceCode = source.canRequestDeviceCode,
+        )
+        openURL.isNotEmpty() -> VpnAuthLinksState(urls = listOf(VpnAuthUrlState(openURL)))
+        else -> null
+    }
+    return VpnAuthChallengeState(
+        id = id,
+        banner = banner,
+        message = message,
+        error = error,
+        deadline = deadline,
+        username = username,
+        form = form?.toState(),
+        browser = browser?.toState(),
+        links = visibleLinks,
+        localLoginRequired = isRemote && form == null && browser == null &&
+            visibleLinks?.urls.isNullOrEmpty() && visibleLinks?.canRequestDeviceCode != true &&
+            (urls.any { it.local } || endpointType == VPN_ENDPOINT_TYPE_NETBIRD),
+    )
+}
 
 fun VPNAuthForm.toState() = VpnAuthFormState(
     fields = fields.map { field ->
@@ -129,5 +156,5 @@ fun buildVpnAuthSubmission(
     endpointTag = endpointTag,
     challengeID = challengeId,
     form = formValues?.let { VPNAuthFormResponse(values = it) },
-    browser = if (formValues == null) browserResult?.toProto() else null,
+    browser = ifOrNull(formValues == null) { browserResult?.toProto() },
 )

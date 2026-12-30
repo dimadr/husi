@@ -1,6 +1,6 @@
 @file:Suppress("unused", "ConstPropertyName", "SpellCheckingInspection")
 
-package fr.husi.fmt
+package fr.husi.fmt.singbox
 
 object SingBoxConstants {
 
@@ -26,11 +26,15 @@ object SingBoxConstants {
     const val TYPE_HYSTERIA2 = "hysteria2"
     const val TYPE_SHADOWSOCKS = "shadowsocks"
     const val TYPE_SNELL = "snell"
+    const val TYPE_PLUGIN = "plugin"
     const val TYPE_SOCKS = "socks"
     const val TYPE_SSH = "ssh"
     const val TYPE_TROJAN = "trojan"
     const val TYPE_TUIC = "tuic"
     const val TYPE_JUICITY = "juicity"
+    const val TYPE_MIERU = "mieru"
+    const val TYPE_SHADOWQUIC = "shadowquic"
+    const val TYPE_SUNNYQUIC = "sunnyquic"
     const val TYPE_VMESS = "vmess"
     const val TYPE_VLESS = "vless"
     const val TYPE_WIREGUARD = "wireguard"
@@ -45,6 +49,7 @@ object SingBoxConstants {
     const val TYPE_BRIDGE = "bridge"
     const val TYPE_BALANCER = "balancer"
     const val TYPE_MASQUE_CLIENT = "masque-client"
+    const val TYPE_NETBIRD = "netbird"
     const val TYPE_TAILSCALE = "tailscale"
     const val TYPE_TAILCAT = "tailcat"
 
@@ -112,6 +117,7 @@ object SingBoxConstants {
     const val DNS_TYPE_OPENVPN = "openvpn"
     const val DNS_TYPE_IKEV2 = "ikev2"
     const val DNS_TYPE_SSTP = "sstp"
+    const val DNS_TYPE_NETBIRD = TYPE_NETBIRD
     const val DNS_TYPE_TAILSCALE = "tailscale"
     const val DNS_TYPE_UDP = "udp"
     const val DNS_TYPE_TCP = "tcp"

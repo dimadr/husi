@@ -44,8 +44,9 @@ KEEP_STARTED_SERVICE_RPCS=(
   StartSTUNTest StartNetworkQualityTest
   GetClashModeStatus SubscribeClashMode SetClashMode
   SubscribeConnections CloseConnection CloseAllConnections
-  SubscribeVPNStatus SubmitVPNAuthResponse CancelVPNAuthChallenge
+  SubscribeVPNStatus SubmitVPNAuthResponse RequestVPNDeviceCode CancelVPNAuthChallenge
   SubscribeTailscaleStatus StartTailscalePing SetTailscaleExitNode TailscaleLogout TailscaleReauthenticate
+  SubscribeNetBirdStatus StartNetBirdPing SetNetBirdExitNode SetNetBirdNetworks NetBirdLogin NetBirdLogout
   GetTailscaleCertificate StartTailscaleSSHSession
   SubscribeTaildropInbox MarkTaildropInboxRead SendTaildropFiles
   DownloadTaildropFile DeleteTaildropFile CancelTaildropReceiving

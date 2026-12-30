@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="export_config_secrets_warning">导出的配置可能包含密码和私钥，请妥善保管。</string>
     <string name="menu_configuration">配置</string>
     <string name="menu_group">分组</string>
     <string name="group_default">未分组</string>
@@ -47,6 +48,9 @@
     <string name="profile_empty">请选择一个服务器配置</string>
     <string name="clipboard_empty">剪切板没有内容</string>
     <string name="add_profile">添加服务器配置</string>
+    <string name="profile_category_proxy">代理协议</string>
+    <string name="profile_category_organization">组织方式</string>
+    <string name="profile_category_custom">自定义</string>
     <string name="action_export_file">导出到文件</string>
     <string name="action_export_clipboard">导出到剪切板</string>
     <string name="action_import">从剪切板导入</string>
@@ -55,7 +59,6 @@
     <plurals name="delete_profiles_confirm_prompt">
         <item quantity="other">您确定要删除这 %1$d 个服务器配置吗?</item>
     </plurals>
-    <string name="add_profile_methods_manual_settings">手动输入</string>
     <plurals name="removed">
         <item quantity="other">已删除 %1$d 个配置</item>
     </plurals>
@@ -96,6 +99,7 @@
     <string name="show_direct_speed_sum">在通知中也显示不经过代理的流量速度</string>
     <string name="select_profile">选择配置</string>
     <string name="proxy_chain">链式代理</string>
+    <string name="chain_first_hop_only">Tailscale 和 NetBird 只能作为第一跳。</string>
     <string name="chain_settings">链设置</string>
     <string name="circular_reference">循环引用</string>
     <string name="circular_reference_sum">路由中不能包含自己.</string>
@@ -268,6 +272,18 @@
     <string name="hop_interval">端口跳跃间隔（秒）</string>
     <string name="shadowquic_hop_interval">端口跳跃间隔</string>
     <string name="shadowquic_hop_interval_jitter">间隔抖动</string>
+    <string name="shadowquic_fec">前向纠错（FEC）</string>
+    <string name="shadowquic_fec_initial">跳过协商，立即启用</string>
+    <string name="shadowquic_fec_initial_summary">参数需与对端相反方向的配置一致。</string>
+    <string name="shadowquic_fec_adaptive">自适应冗余</string>
+    <string name="shadowquic_fec_mode">纠错模式</string>
+    <string name="shadowquic_fec_redundancy">冗余率</string>
+    <string name="shadowquic_fec_explicit">指定 N 和 K</string>
+    <string name="shadowquic_fec_n">总符号数（N）</string>
+    <string name="shadowquic_fec_k">源符号数（K）</string>
+    <string name="shadowquic_fec_flush_timeout">分块刷新超时</string>
+    <string name="shadowquic_fec_timeout_invalid">请输入 0ms 到 4294967295ms 之间的时长。</string>
+    <string name="shadowquic_fec_dimension_invalid">请输入 %1$d 到 %2$d 之间的整数。</string>
     <string name="duration_minimum">请输入至少为 %1$s 的时长。</string>
     <string name="hysteria_hop_interval_range_hint">可用 - 表示区间，例如 10s-20s。</string>
     <string name="hysteria_bbr_profile">BBR 配置</string>
@@ -404,6 +420,8 @@
     <string name="route_direct_icmp">直连 ICMP</string>
     <string name="route_clash_mode">Clash 模式：%1$s</string>
     <string name="juicity_provider">Juicity 提供程序</string>
+    <string name="mieru_provider">Mieru 提供程序</string>
+    <string name="shadowquic_provider">ShadowQUIC 提供商</string>
     <string name="action_format">格式化</string>
     <string name="action_test_config">测试配置</string>
     <string name="mutual_tls">双向 TLS</string>
@@ -436,6 +454,7 @@
     <string name="extra_paths_max">最大额外传输路径数量</string>
     <string name="warn_hysteria_legacy">该配置 (Hysteria1) 已弃用。\n\n了解更多: https://v2.hysteria.network/zh/docs/misc/2-vs-1/</string>
     <string name="warn_insecure">该配置 (不安全) 能够被检测识别，传输的内容对审查者完全可见，并且无法抵抗中间人篡改通讯内容.</string>
+    <string name="warn_mieru_udp">该配置 (Mieru UDP) 存在已知漏洞，可能被审查者识别流量，请改用 TCP。\n\n了解更多: https://github.com/enfein/mieru/issues/339</string>
     <string name="warn_not_encrypted">该配置 (未加密) 极易被检测识别，传输的内容对审查者完全可见，并且无法抵抗中间人篡改通讯内容.</string>
     <string name="warn_quic_0_rtt">该配置 （设置了 0-RTT 握手的 QUIC）更容易受到重放攻击。\n\n了解更多: https://blog.cloudflare.com/even-faster-connection-establishment-with-quic-0-rtt-resumption/#attack-of_the-clones</string>
     <string name="warn_shadowsocks_stream_cipher">该配置 (Shadowsocks 流式密码) 可以被准确地主动探测、在不需要密码的情况下被审查者解密流量, 且服务端开启 IV 重放过滤器也无法缓解.\n\n了解更多: https://github.com/net4people/bbs/issues/24</string>
@@ -569,4 +588,11 @@
     <string name="ikev2_post_quantum_required">强制</string>
     <string name="sstp_auth_methods">认证方法</string>
     <string name="sstp_eap_identity">EAP 身份</string>
+    <string name="wireguard_peer_tag">节点标签</string>
+    <string name="wireguard_peer">节点</string>
+    <string name="wireguard_peer_in_use">“%2$s”仍在使用节点标签“%1$s”。请先修改该引用，再重命名或删除标签。</string>
+    <string name="wireguard_duplicate_peer_tag">重复的节点标签：%1$s</string>
+    <string name="outbound_parameters">出站参数</string>
+    <string name="netbird_management_url">管理服务器 URL</string>
+    <string name="netbird_setup_key">设置密钥</string>
 </resources>

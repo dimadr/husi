@@ -3,7 +3,7 @@ package fr.husi.fmt.hysteria
 import fr.husi.database.DataStore
 import fr.husi.database.preference.reset
 import fr.husi.fmt.FmtTestConstant
-import fr.husi.fmt.SingBoxOptions
+import fr.husi.fmt.singbox.SingBoxOptions
 import fr.husi.ktx.JSONMap
 import fr.husi.ktx.getBool
 import fr.husi.ktx.getIntOrNull
@@ -238,8 +238,8 @@ class HysteriaFmtTest : HusiKoinTest() {
             buildSingBoxOutboundHysteriaBean(bean),
         )
 
-        assertEquals(65536, outbound.stream_receive_window)
-        assertEquals(131072, outbound.connection_receive_window)
+        assertEquals(65536uL, outbound.stream_receive_window?.amount)
+        assertEquals(131072uL, outbound.connection_receive_window?.amount)
         assertEquals(true, outbound.disable_path_mtu_discovery)
         assertEquals("30s", outbound.idle_timeout)
         assertEquals("15s", outbound.keep_alive_period)
@@ -295,8 +295,8 @@ class HysteriaFmtTest : HusiKoinTest() {
             buildSingBoxOutboundHysteriaBean(bean),
         )
 
-        assertEquals(65536, outbound.stream_receive_window)
-        assertEquals(131072, outbound.connection_receive_window)
+        assertEquals(65536uL, outbound.stream_receive_window?.amount)
+        assertEquals(131072uL, outbound.connection_receive_window?.amount)
         assertEquals(true, outbound.disable_path_mtu_discovery)
         assertEquals("30s", outbound.idle_timeout)
         assertEquals("15s", outbound.keep_alive_period)
@@ -496,13 +496,13 @@ class HysteriaFmtTest : HusiKoinTest() {
             sni = "sni.example.com"
         }
 
-        val json = bean.buildHysteriaConfig(port = 1080, shouldProtect = false, cacheFile = null)
+        val json = bean.buildHysteriaConfig(shouldProtect = false, cacheFile = null)
         val map = json.toJsonMapKxs()
 
-        assertEquals("example.com:9080", map.getStr("server"))
+        assertEquals("{{final_addr}}", map.getStr("server"))
         assertEquals("secret", map.getStr("auth_str"))
         assertEquals("sni.example.com", map.getStr("server_name"))
-        assertEquals("127.0.0.1:1080", map.getObject("socks5")?.getStr("listen"))
+        assertEquals("{{listen_addr}}", map.getObject("socks5")?.getStr("listen"))
     }
 
     @Test
@@ -518,12 +518,12 @@ class HysteriaFmtTest : HusiKoinTest() {
             echConfig = singBoxECHConfig
         }
 
-        val json = bean.buildHysteriaConfig(port = 1080, shouldProtect = false, cacheFile = null)
+        val json = bean.buildHysteriaConfig(shouldProtect = false, cacheFile = null)
         val map = json.toJsonMapKxs()
 
-        assertEquals("example.com:9443", map.getStr("server"))
+        assertEquals("{{final_addr}}", map.getStr("server"))
         assertEquals("secret", map.getStr("auth"))
-        assertEquals("127.0.0.1:1080", map.getObject("socks5")?.getStr("listen"))
+        assertEquals("{{listen_addr}}", map.getObject("socks5")?.getStr("listen"))
         val tls = map.getObject("tls")
         assertNotNull(tls)
         assertEquals("sni.example.com", tls.getStr("sni"))
@@ -546,7 +546,7 @@ class HysteriaFmtTest : HusiKoinTest() {
             geckoMaxPacketSize = 1400
         }
 
-        val json = bean.buildHysteriaConfig(port = 1080, shouldProtect = false, cacheFile = null)
+        val json = bean.buildHysteriaConfig(shouldProtect = false, cacheFile = null)
         val map = json.toJsonMapKxs()
 
         val obfs = map.getObject("obfs")
@@ -567,7 +567,7 @@ class HysteriaFmtTest : HusiKoinTest() {
             disableChromeParrot = true
         }
 
-        val json = bean.buildHysteriaConfig(port = 1080, shouldProtect = false, cacheFile = null)
+        val json = bean.buildHysteriaConfig(shouldProtect = false, cacheFile = null)
         val map = json.toJsonMapKxs()
 
         val quic = map.getObject("quic")
@@ -589,7 +589,7 @@ class HysteriaFmtTest : HusiKoinTest() {
             disableMtuDiscovery = true
         }
 
-        val json = bean.buildHysteriaConfig(port = 1080, shouldProtect = false, cacheFile = null)
+        val json = bean.buildHysteriaConfig(shouldProtect = false, cacheFile = null)
         val map = json.toJsonMapKxs()
 
         val quic = map.getObject("quic")
@@ -611,7 +611,7 @@ class HysteriaFmtTest : HusiKoinTest() {
             disableChromeParrot = false
         }
 
-        val json = bean.buildHysteriaConfig(port = 1080, shouldProtect = false, cacheFile = null)
+        val json = bean.buildHysteriaConfig(shouldProtect = false, cacheFile = null)
         val map = json.toJsonMapKxs()
 
         assertNull(map.getObject("quic"))

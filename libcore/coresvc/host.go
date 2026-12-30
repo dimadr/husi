@@ -19,6 +19,7 @@ import (
 	"github.com/sagernet/sing/service"
 
 	"github.com/xchacha20-poly1305/husi/libcore/v2/pb/husi/v1"
+	"github.com/xchacha20-poly1305/husi/libcore/v2/plugin/external"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/health"
 	"google.golang.org/grpc/health/grpc_health_v1"
@@ -247,6 +248,10 @@ func (h *Host) StartOrReload(ctx context.Context, config string) error {
 // StartOrReloadWithPlatform owns platform for this service's lifetime.
 // A nil platform uses the host's default. Changing it never requires restarting the host.
 func (h *Host) StartOrReloadWithPlatform(ctx context.Context, config string, platformInterface adapter.PlatformInterface) error {
+	return h.StartWithPlugins(ctx, config, platformInterface, nil)
+}
+
+func (h *Host) StartWithPlugins(ctx context.Context, config string, platformInterface adapter.PlatformInterface, plugins *external.Runtime) error {
 	h.platformInterfaceAccess.Lock()
 	defer h.platformInterfaceAccess.Unlock()
 	if h.Stuck() {
@@ -254,11 +259,16 @@ func (h *Host) StartOrReloadWithPlatform(ctx context.Context, config string, pla
 		return ErrHostStuck
 	}
 	if h.platformInterface != nil || platformInterface != nil {
-		if err := h.closePlatformServiceLocked(C.FatalStopTimeout); err != nil {
+		if err := h.closePlatformServiceLocked(C.StopTimeout); err != nil {
 			_ = common.Close(platformInterface)
 			return err
 		}
 	}
+	if err := plugins.Validate(); err != nil {
+		_ = common.Close(platformInterface)
+		return err
+	}
+	service.MustRegister(h.ctx, plugins)
 	h.platformInterface = platformInterface
 	selected := platformInterface
 	if selected == nil {
@@ -349,7 +359,7 @@ func (h *Host) markStuck(err error) {
 
 func closeWithWatchdog(closeFn func() error, timeout time.Duration) error {
 	if timeout <= 0 {
-		timeout = C.FatalStopTimeout
+		timeout = C.StopTimeout
 	}
 	done := make(chan error, 1)
 	go func() {
@@ -378,7 +388,7 @@ func (h *Host) Close() error {
 	}
 	if h.started != nil {
 		// Close box may hang.
-		err := h.CloseService(C.FatalStopTimeout)
+		err := h.CloseService(C.StopTimeout)
 		if errors.Is(err, ErrHostStuck) {
 			log.Warn("closing a stuck host: the running instance goes down with this process")
 		}

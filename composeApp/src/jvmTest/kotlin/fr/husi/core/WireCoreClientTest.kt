@@ -10,11 +10,11 @@ import com.squareup.wire.GrpcStatus
 import com.squareup.wire.GrpcStreamingCall
 import com.squareup.wire.MessageSource
 import fr.husi.fmt.mieru.MieruBean
-import fr.husi.fmt.mieru.buildMieruConfig
+import fr.husi.bg.buildPluginOutbound
+import fr.husi.ktx.toJsonStringKxs
 import fr.husi.proto.daemon.SubscribeConnectionsRequest
 import fr.husi.proto.daemon.SubscribeStatusRequest
-import fr.husi.proto.v1.PluginFile
-import fr.husi.proto.v1.PluginProcessSpec
+import fr.husi.proto.v1.PluginRuntime
 import fr.husi.proto.v1.StartServiceRequest
 import io.grpc.health.v1.HealthCheckResponse
 import io.grpc.health.v1.HealthCheckResponse.ServingStatus
@@ -30,10 +30,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import okio.ByteString.Companion.encodeUtf8
 import okio.Timeout
 import java.io.IOException
 import kotlin.test.Test
+import kotlin.test.assertTrue
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -77,7 +77,7 @@ class WireCoreClientTest {
     fun `typed start service preserves embedded Mieru process and native configuration`() = runTest {
         val factory = RecordingChannelFactory()
         val client = newClient(factory)
-        val nativeConfig = MieruBean().apply {
+        val bean = MieruBean().apply {
             serverAddress = "example.com"
             serverPort = 4012
             portRange = "4012-4021"
@@ -87,30 +87,27 @@ class WireCoreClientTest {
             mtu = 1400
             serverMuxNumber = 3
             initializeDefaultValues()
-        }.buildMieruConfig(port = 2080, logLevel = 0)
-        val configName = "mieru_2080.json"
-        val plugin = PluginProcessSpec(
-            name = "mieru-plugin",
-            command = listOf("/data/app/fr.husi.mieru/lib/arm64/libmieru.so", "run"),
-            environment = mapOf(
-                "MIERU_PROTECT_PATH" to "/data/user/0/fr.husi.mieru/files/protect.sock",
-                "MIERU_CONFIG_JSON_FILE" to $$"${file:$$configName}",
-            ),
-            files = listOf(PluginFile(name = configName, content = nativeConfig.encodeUtf8())),
+        }
+        val plugin = buildPluginOutbound(
+            bean, "embedded", direct = true, protect = true, logLevel = 0, forExport = true,
         )
-        val request = StartServiceRequest(config = """{"outbounds":[]}""", plugins = listOf(plugin))
-
+        val outbound = plugin.toJsonStringKxs()
+        val runtime = PluginRuntime(protect_path = "/data/user/0/fr.husi.mieru/files/protect.sock")
+        val request = StartServiceRequest(
+            config = """{"outbounds":[$outbound]}""",
+            plugin_runtime = runtime,
+        )
         client.startService(request)
 
         val call = factory.awaitFirst().unaryCalls.single()
         assertEquals("/husi.v1.DaemonService/StartService", call.method)
         val sent = StartServiceRequest.ADAPTER.decode(call.request)
         assertEquals(request, sent)
-        val sentPlugin = sent.plugins.single()
-        assertEquals(plugin.command, sentPlugin.command)
-        assertEquals(plugin.environment, sentPlugin.environment)
-        assertEquals(configName, sentPlugin.files.single().name)
-        assertEquals(nativeConfig, sentPlugin.files.single().content.utf8())
+        assertEquals(runtime, sent.plugin_runtime)
+        assertTrue("mieru-plugin" in sent.config)
+        assertTrue("MIERU_PROTECT_PATH" in sent.config)
+        assertTrue("4012-4021" in sent.config)
+        assertTrue("MULTIPLEXING_HIGH" in sent.config)
         client.close()
     }
 

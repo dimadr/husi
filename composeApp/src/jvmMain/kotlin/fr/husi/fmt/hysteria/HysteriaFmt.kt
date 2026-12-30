@@ -6,11 +6,15 @@ import fr.husi.ProtocolProvider
 import fr.husi.database.DataStore
 import fr.husi.database.preference.getBlocking
 import fr.husi.fmt.LOCALHOST4
-import fr.husi.fmt.SingBoxConstants
-import fr.husi.fmt.SingBoxOptions
 import fr.husi.fmt.listable
 import fr.husi.fmt.parseBoxTLS
 import fr.husi.fmt.protectPath
+import fr.husi.fmt.singbox.MemoryBytes
+import fr.husi.fmt.singbox.SingBoxConstants
+import fr.husi.fmt.singbox.SingBoxOptions
+import fr.husi.fmt.singbox.listableOf
+import fr.husi.fmt.singbox.toLegacyListable
+import fr.husi.fmt.singbox.toListable
 import fr.husi.fmt.toECHOneLine
 import fr.husi.fmt.toECHPem
 import fr.husi.ktx.JSONMap
@@ -28,9 +32,6 @@ import fr.husi.ktx.queryParameterNotBlank
 import fr.husi.ktx.sha256Hex
 import fr.husi.ktx.splitAddress
 import fr.husi.ktx.toJsonStringKxs
-import fr.husi.ktx.writeText
-import io.github.vinceglb.filekit.PlatformFile
-import io.github.vinceglb.filekit.absolutePath
 import io.github.xchacha20_poly1305.kpuri.Url
 import io.github.xchacha20_poly1305.kpuri.UrlOptions
 import io.github.xchacha20_poly1305.kpuri.buildUrl
@@ -213,12 +214,22 @@ fun JSONMap.parseHysteria1Json(): HysteriaBean {
 }
 
 fun HysteriaBean.buildHysteriaConfig(
-    port: Int,
     shouldProtect: Boolean,
-    cacheFile: ((type: String) -> PlatformFile)?,
+    cacheFile: ((name: String, content: String) -> String)? = null,
 ): String {
-    val address = when (val hopPort = HopPort.from(serverPorts)) {
-        is HopPort.Single -> joinAddress(serverAddress, hopPort.port)
+    val hopPort = HopPort.from(serverPorts)
+    val mapped = finalPort == 0 && hopPort is HopPort.Single
+    val serverName = if (mapped) {
+        pluginServerName(sni)
+    } else {
+        sni
+    }
+    val address = when (hopPort) {
+        is HopPort.Single -> if (mapped) {
+            "{{final_addr}}"
+        } else {
+            joinAddress(serverAddress, hopPort.port)
+        }
         is HopPort.Ports -> joinAddress(serverAddress, hopPort.hyStyle().joinToString(","))
     }
     return when (protocolVersion) {
@@ -238,7 +249,7 @@ fun HysteriaBean.buildHysteriaConfig(
                     HysteriaBean.PROTOCOL_WECHAT_VIDEO -> put("protocol", "wechat-video")
                 }
                 putJsonObject("socks5") {
-                    put("listen", "$LOCALHOST4:$port")
+                    put("listen", "{{listen_addr}}")
                 }
                 put("retry", 5)
                 put("fast_open", true)
@@ -246,14 +257,10 @@ fun HysteriaBean.buildHysteriaConfig(
                 obfsPassword.blankAsNull()?.let { put("obfs", it) }
                 if (authPayloadType == HysteriaBean.TYPE_BASE64) put("auth", authPayload)
                 if (authPayloadType == HysteriaBean.TYPE_STRING) put("auth_str", authPayload)
-                sni.blankAsNull()?.let { put("server_name", it) }
+                serverName.blankAsNull()?.let { put("server_name", it) }
                 alpn.blankAsNull()?.let { put("alpn", it) }
-                if (cacheFile != null) {
-                    certificates.blankAsNull()?.let {
-                        val caFile = cacheFile("ca")
-                        caFile.writeText(certificates)
-                        put("ca", caFile.absolutePath())
-                    }
+                certificates.blankAsNull()?.let { pem ->
+                    cacheFile?.invoke("ca", pem)?.let { put("ca", it) }
                 }
                 if (allowInsecure) put("insecure", true)
                 if (streamReceiveWindow > 0) put("recv_window_conn", streamReceiveWindow)
@@ -272,25 +279,12 @@ fun HysteriaBean.buildHysteriaConfig(
         HysteriaBean.PROTOCOL_VERSION_2 -> {
             val uploadSpeed = DataStore.uploadSpeed.getBlocking()
             val downloadSpeed = DataStore.downloadSpeed.getBlocking()
-            var caPath: String? = null
-            var certPath: String? = null
-            var keyPath: String? = null
-            if (cacheFile != null) {
-                certificates.blankAsNull()?.let {
-                    val caFile = cacheFile("ca")
-                    caFile.writeText(certificates)
-                    caPath = caFile.absolutePath()
-                }
-                clientCert.blankAsNull()?.let {
-                    if (clientKey.isBlank()) error("empty mtls key")
-                    val certFile = cacheFile("mtls_cert")
-                    certFile.writeText(it)
-                    val keyFile = cacheFile("mtls_key")
-                    keyFile.writeText(clientKey)
-                    certPath = certFile.absolutePath()
-                    keyPath = keyFile.absolutePath()
-                }
+            val caPath = certificates.blankAsNull()?.let { cacheFile?.invoke("ca", it) }
+            val certPath = clientCert.blankAsNull()?.let {
+                require(clientKey.isNotBlank()) { "empty mtls key" }
+                cacheFile?.invoke("mtls_cert", it)
             }
+            val keyPath = certPath?.let { cacheFile?.invoke("mtls_key", clientKey) }
             buildJsonObject {
                 put("server", address)
                 put("auth", authPayload)
@@ -321,7 +315,7 @@ fun HysteriaBean.buildHysteriaConfig(
                     if (disableChromeParrot) put("disableChromeParrot", true)
                     if (shouldProtect) {
                         putJsonObject("sockopts") {
-                            put("fdControlUnixSocket", protectPath)
+                            put("fdControlUnixSocket", "{{protect_path}}")
                         }
                     }
                 }
@@ -329,10 +323,10 @@ fun HysteriaBean.buildHysteriaConfig(
                     put("quic", quicOptions)
                 }
                 putJsonObject("socks5") {
-                    put("listen", "$LOCALHOST4:$port")
+                    put("listen", "{{listen_addr}}")
                 }
                 putJsonObject("tls") {
-                    put("sni", sni)
+                    put("sni", serverName)
                     put("insecure", allowInsecure)
                     if (ech) {
                         echConfig.blankAsNull()?.let {
@@ -415,7 +409,7 @@ suspend fun buildSingBoxOutboundHysteriaBean(bean: HysteriaBean): SingBoxOptions
             server = bean.serverAddress
             when (val hopPort = HopPort.from(bean.serverPorts)) {
                 is HopPort.Single -> server_port = hopPort.port
-                is HopPort.Ports -> server_ports = hopPort.singStyle().toMutableList()
+                is HopPort.Ports -> server_ports = hopPort.singStyle().toLegacyListable()
             }
             up_mbps = generateHy1Speed(DataStore.uploadSpeed.get())
             down_mbps = generateHy1Speed(DataStore.downloadSpeed.get())
@@ -426,10 +420,10 @@ suspend fun buildSingBoxOutboundHysteriaBean(bean: HysteriaBean): SingBoxOptions
                 HysteriaBean.TYPE_STRING -> auth_str = bean.authPayload
             }
             if (bean.streamReceiveWindow > 0) {
-                stream_receive_window = bean.streamReceiveWindow
+                stream_receive_window = MemoryBytes(bean.streamReceiveWindow.toULong())
             }
             if (bean.connectionReceiveWindow > 0) {
-                connection_receive_window = bean.connectionReceiveWindow
+                connection_receive_window = MemoryBytes(bean.connectionReceiveWindow.toULong())
             }
             bean.idleTimeout.blankAsNull()?.let { idle_timeout = it }
             bean.keepAlivePeriod.blankAsNull()?.let { keep_alive_period = it }
@@ -443,21 +437,21 @@ suspend fun buildSingBoxOutboundHysteriaBean(bean: HysteriaBean): SingBoxOptions
                 if (bean.sni.isNotBlank()) {
                     server_name = bean.sni
                 }
-                alpn = bean.alpn.blankAsNull()?.listByLineOrComma()?.toMutableList()
-                certificate = bean.certificates.blankAsNull()?.lines()?.toMutableList()
+                alpn = bean.alpn.blankAsNull()?.listByLineOrComma()?.toListable()
+                certificate = bean.certificates.blankAsNull()?.lines()?.toListable()
                 certificate_sha256 = bean.certificateSha256
                     .blankAsNull()
                     ?.lines()
-                    ?.toMutableList()
+                    ?.toListable()
                 certificate_public_key_sha256 = bean.certPublicKeySha256
                     .blankAsNull()
                     ?.lines()
-                    ?.toMutableList()
+                    ?.toListable()
                 if (bean.disableSNI) disable_sni = true
                 if (bean.ech) {
                     ech = SingBoxOptions.OutboundECHOptions().apply {
                         enabled = true
-                        config = bean.echConfig.blankAsNull()?.lines()?.toMutableList()
+                        config = bean.echConfig.blankAsNull()?.lines()?.toListable()
                         query_server_name = bean.echQueryServerName.blankAsNull()
                     }
                 }
@@ -481,7 +475,7 @@ suspend fun buildSingBoxOutboundHysteriaBean(bean: HysteriaBean): SingBoxOptions
                             }
                         }
                     }
-                    server_ports = hopPort.singStyle().toMutableList()
+                    server_ports = hopPort.singStyle().toLegacyListable()
                 }
             }
             up_mbps = DataStore.uploadSpeed.get()
@@ -499,10 +493,10 @@ suspend fun buildSingBoxOutboundHysteriaBean(bean: HysteriaBean): SingBoxOptions
             password = bean.authPayload
             if (bean.disableMtuDiscovery) disable_path_mtu_discovery = true
             if (bean.streamReceiveWindow > 0) {
-                stream_receive_window = bean.streamReceiveWindow
+                stream_receive_window = MemoryBytes(bean.streamReceiveWindow.toULong())
             }
             if (bean.connectionReceiveWindow > 0) {
-                connection_receive_window = bean.connectionReceiveWindow
+                connection_receive_window = MemoryBytes(bean.connectionReceiveWindow.toULong())
             }
             bean.idleTimeout.blankAsNull()?.let { idle_timeout = it }
             bean.keepAlivePeriod.blankAsNull()?.let { keep_alive_period = it }
@@ -520,26 +514,26 @@ suspend fun buildSingBoxOutboundHysteriaBean(bean: HysteriaBean): SingBoxOptions
                 if (bean.sni.isNotBlank()) {
                     server_name = bean.sni
                 }
-                alpn = mutableListOf("h3")
-                certificate = bean.certificates.blankAsNull()?.lines()?.toMutableList()
+                alpn = listableOf("h3")
+                certificate = bean.certificates.blankAsNull()?.lines()?.toListable()
                 certificate_sha256 = bean.certificateSha256
                     .blankAsNull()
                     ?.lines()
-                    ?.toMutableList()
+                    ?.toListable()
                 certificate_public_key_sha256 = bean.certPublicKeySha256
                     .blankAsNull()
                     ?.lines()
-                    ?.toMutableList()
+                    ?.toListable()
                 if (bean.ech) ech = SingBoxOptions.OutboundECHOptions().apply {
                     enabled = true
-                    config = bean.echConfig.blankAsNull()?.lines()?.toMutableList()
+                    config = bean.echConfig.blankAsNull()?.lines()?.toListable()
                     query_server_name = bean.echQueryServerName.blankAsNull()
                 }
                 if (bean.allowInsecure) insecure = true
                 if (bean.disableSNI) disable_sni = true
 
-                client_certificate = bean.clientCert.blankAsNull()?.lines()?.toMutableList()
-                client_key = bean.clientKey.blankAsNull()?.lines()?.toMutableList()
+                client_certificate = bean.clientCert.blankAsNull()?.lines()?.toListable()
+                client_key = bean.clientKey.blankAsNull()?.lines()?.toListable()
             }
         }
 

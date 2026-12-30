@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalStdlibApi::class)
+
 package fr.husi.ui.vpn
 
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +21,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -26,13 +29,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import fr.husi.compose.BoxedVerticalScrollbar
 import fr.husi.compose.CapsuleTopBar
 import fr.husi.compose.LocalSnackbarEmitter
+import fr.husi.compose.ProvidePreferenceLocals
 import fr.husi.compose.SimpleIconButton
 import fr.husi.compose.fadingEdge
 import fr.husi.compose.material3.Button
@@ -61,7 +64,6 @@ import fr.husi.resources.mtu
 import fr.husi.resources.network
 import fr.husi.resources.remote_address
 import fr.husi.resources.server_address
-import fr.husi.resources.share_qr_nfc
 import fr.husi.resources.state
 import fr.husi.resources.status_status
 import fr.husi.resources.transport
@@ -74,6 +76,7 @@ import fr.husi.ui.dashboard.vpnAuthStateColor
 import fr.husi.ui.dashboard.vpnAuthStateText
 import fr.husi.vpn.VPN_ENDPOINT_STATE_AUTH_PENDING
 import fr.husi.vpn.VPN_ENDPOINT_STATE_CONNECTED
+import fr.husi.vpn.VPN_ENDPOINT_TYPE_NETBIRD
 import fr.husi.vpn.VpnAuthChallengeState
 import fr.husi.vpn.VpnBrowserResultState
 import fr.husi.vpn.VpnEndpointState
@@ -91,6 +94,10 @@ fun VpnEndpointContent(
     actions: VpnAuthActions,
     onBackPress: () -> Unit,
     modifier: Modifier = Modifier,
+    netBird: NetBirdControl? = null,
+    onOpenNetBirdPeer: (String) -> Unit = {},
+    onOpenNetBirdExitNode: () -> Unit = {},
+    onOpenNetBirdNetworks: () -> Unit = {},
 ) {
     val snackbar = LocalSnackbarEmitter.current
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
@@ -136,39 +143,93 @@ fun VpnEndpointContent(
             }
             return@Scaffold
         }
-        Row(modifier = Modifier.fillMaxSize().hazeSource(hazeState)) {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.weight(1f).fillMaxHeight().fadingEdge(listState),
-                contentPadding = contentPadding,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                item(key = "status") {
-                    VpnEndpointStatusCard(
-                        endpoint = endpoint,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    )
-                }
-                val challenge = endpoint.authChallenge?.takeIf {
-                    endpoint.state == VPN_ENDPOINT_STATE_AUTH_PENDING
-                }
-                if (challenge != null) {
-                    item(key = "auth:${challenge.id}") {
-                        VpnEndpointAuthCard(
-                            endpoint = endpoint,
-                            challenge = challenge,
-                            actions = actions,
-                            showError = { message -> snackbar.show(StringOrRes.Direct(message)) },
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        val isNetBird = endpoint.endpointType == VPN_ENDPOINT_TYPE_NETBIRD && netBird != null
+        val netBirdHolder = ifOrNull(isNetBird) {
+            key(netBird, endpoint.tag) {
+                rememberNetBirdStatusHolder(endpoint.tag, netBird)
+            }
+        }
+        val challenge = endpoint.authChallenge?.takeIf {
+            endpoint.state == VPN_ENDPOINT_STATE_AUTH_PENDING
+        }
+
+        val body: @Composable () -> Unit = {
+            Row(modifier = Modifier.fillMaxSize().hazeSource(hazeState)) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .fadingEdge(listState),
+                    contentPadding = contentPadding,
+                    verticalArrangement = if (isNetBird) {
+                        Arrangement.Top
+                    } else {
+                        Arrangement.spacedBy(12.dp)
+                    },
+                ) {
+                    if (netBirdHolder != null) {
+                        netBirdEndpointContent(
+                            initialEndpoint = endpoint,
+                            statusState = netBirdHolder.state,
+                            onReload = netBirdHolder::reload,
+                            onLogin = netBirdHolder::login,
+                            onOpenPeer = onOpenNetBirdPeer,
+                            onOpenExitNode = onOpenNetBirdExitNode,
+                            onOpenNetworks = onOpenNetBirdNetworks,
+                            authCard = challenge?.let { activeChallenge ->
+                                {
+                                    VpnEndpointAuthCard(
+                                        endpoint = endpoint,
+                                        challenge = activeChallenge,
+                                        actions = actions,
+                                        showError = { message -> snackbar.show(StringOrRes.Direct(message)) },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                                    )
+                                }
+                            },
                         )
+                    } else {
+                        item(key = "status") {
+                            VpnEndpointStatusCard(
+                                endpoint = endpoint,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp),
+                            )
+                        }
+                        if (challenge != null) {
+                            item(key = "auth:${challenge.id}") {
+                                VpnEndpointAuthCard(
+                                    endpoint = endpoint,
+                                    challenge = challenge,
+                                    actions = actions,
+                                    showError = { message ->
+                                        snackbar.show(StringOrRes.Direct(message))
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp),
+                                )
+                            }
+                        }
                     }
                 }
+                BoxedVerticalScrollbar(
+                    modifier = Modifier
+                        .padding(contentPadding)
+                        .fillMaxHeight(),
+                    adapter = rememberScrollbarAdapter(scrollState = listState),
+                    style = HusiScrollbarDefaults.style(),
+                )
             }
-            BoxedVerticalScrollbar(
-                modifier = Modifier.padding(contentPadding).fillMaxHeight(),
-                adapter = rememberScrollbarAdapter(scrollState = listState),
-                style = HusiScrollbarDefaults.style(),
-            )
+        }
+        if (isNetBird) {
+            ProvidePreferenceLocals(content = body)
+        } else {
+            body()
         }
     }
 }
@@ -271,9 +332,8 @@ private fun VpnEndpointAuthCard(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    val uriHandler = LocalUriHandler.current
     val inputState = rememberVpnAuthInputState(endpoint.tag, challenge)
-    val nowEpochSeconds = rememberVpnAuthNowEpochSeconds(challenge.id, challenge.deadline)
+    val nowEpochSeconds = rememberVpnAuthNowEpochSeconds(challenge)
     var working by remember(challenge.id) { mutableStateOf(false) }
     val expired = challenge.deadline in 1..nowEpochSeconds
     val editable = !working && !expired
@@ -297,7 +357,6 @@ private fun VpnEndpointAuthCard(
     }
 
     VpnAuthAuxDialogs(
-        endpointTag = endpoint.tag,
         dialogTitle = browserTitle,
         challenge = challenge,
         inputState = inputState,
@@ -322,26 +381,10 @@ private fun VpnEndpointAuthCard(
                     Text(stringResource(Res.string.auth_open_url))
                 }
             }
-            val openUrl = challenge.openUrl
-            if (!openUrl.isNullOrEmpty()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                ) {
-                    OutlinedButton(
-                        onClick = {
-                            runCatching { uriHandler.openUri(openUrl) }
-                                .onFailure { showError(it.message ?: it.toString()) }
-                        },
-                    ) {
-                        Text(stringResource(Res.string.auth_open_url))
-                    }
-                    OutlinedButton(onClick = { inputState.showQr = true }) {
-                        Text(stringResource(Res.string.share_qr_nfc))
-                    }
-                }
-            }
+            VpnDeviceCodeRequestButton(endpoint.tag, challenge, actions, editable, showError)
             VpnAuthChallengeContent(
+                endpointTag = endpoint.tag,
+                onError = showError,
                 challenge = challenge,
                 inputState = inputState,
                 nowEpochSeconds = nowEpochSeconds,

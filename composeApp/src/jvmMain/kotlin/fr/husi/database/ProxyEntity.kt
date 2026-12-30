@@ -1,6 +1,7 @@
+@file:OptIn(ExperimentalStdlibApi::class)
+
 package fr.husi.database
 
-import androidx.room3.Dao as RoomDao
 import androidx.room3.Delete
 import androidx.room3.Entity
 import androidx.room3.Ignore
@@ -24,24 +25,23 @@ import fr.husi.fmt.direct.DirectBean
 import fr.husi.fmt.http.HttpBean
 import fr.husi.fmt.http.toUri
 import fr.husi.fmt.hysteria.HysteriaBean
-import fr.husi.fmt.hysteria.buildHysteriaConfig
 import fr.husi.fmt.hysteria.canUseSingBox
 import fr.husi.fmt.hysteria.toUri
 import fr.husi.fmt.ikev2.IKEv2Bean
 import fr.husi.fmt.internal.ChainBean
 import fr.husi.fmt.internal.ProxySetBean
 import fr.husi.fmt.juicity.JuicityBean
-import fr.husi.fmt.juicity.buildJuicityConfig
 import fr.husi.fmt.juicity.toUri
 import fr.husi.fmt.masque.MASQUEBean
 import fr.husi.fmt.mieru.MieruBean
-import fr.husi.fmt.mieru.buildMieruConfig
 import fr.husi.fmt.mieru.toUri
 import fr.husi.fmt.naive.NaiveBean
-import fr.husi.fmt.naive.buildNaiveConfig
 import fr.husi.fmt.naive.toUri
+import fr.husi.fmt.netbird.NetBirdBean
+import fr.husi.fmt.openconnect.OpenConnectBean
+import fr.husi.fmt.openvpn.OpenVPNBean
+import fr.husi.fmt.plugin.CustomPluginBean
 import fr.husi.fmt.shadowquic.ShadowQUICBean
-import fr.husi.fmt.shadowquic.buildShadowQUICConfig
 import fr.husi.fmt.shadowquic.toUri
 import fr.husi.fmt.shadowsocks.ShadowsocksBean
 import fr.husi.fmt.shadowsocks.toUri
@@ -51,9 +51,9 @@ import fr.husi.fmt.socks.SOCKSBean
 import fr.husi.fmt.socks.toUri
 import fr.husi.fmt.ssh.SSHBean
 import fr.husi.fmt.sstp.SSTPBean
-import fr.husi.fmt.toUniversalLink
 import fr.husi.fmt.tailscale.TailcatBean
 import fr.husi.fmt.tailscale.TailscaleBean
+import fr.husi.fmt.toUniversalLink
 import fr.husi.fmt.trojan.TrojanBean
 import fr.husi.fmt.trusttunnel.TrustTunnelBean
 import fr.husi.fmt.trusttunnel.toUri
@@ -63,25 +63,12 @@ import fr.husi.fmt.v2ray.VLESSBean
 import fr.husi.fmt.v2ray.VMessBean
 import fr.husi.fmt.v2ray.toUriVMessVLESSTrojan
 import fr.husi.fmt.wireguard.WireGuardBean
-import fr.husi.fmt.openconnect.OpenConnectBean
-import fr.husi.fmt.openvpn.OpenVPNBean
-import fr.husi.fmt.plugin.CustomPluginBean
-import fr.husi.fmt.plugin.CustomPluginRenderContext
-import fr.husi.fmt.plugin.buildCustomPluginConfig
-import fr.husi.fmt.plugin.readPluginCaInfo
-import fr.husi.fmt.plugin.renderCommandArgs
-import fr.husi.fmt.plugin.renderEnvironment
-import fr.husi.fmt.plugin.sanitizedConfigFileName
-import fr.husi.fmt.protectPath
 import fr.husi.io.BinaryInput
 import fr.husi.io.BinaryOutput
-import fr.husi.ktx.blankAsNull
-import fr.husi.ktx.invariantPathString
-import fr.husi.platform.PlatformInfo
-import fr.husi.repository.resolveRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.runBlocking
+import androidx.room3.Dao as RoomDao
 
 @Entity(
     tableName = "proxy_entities", indices = [Index("groupId", name = "groupId")],
@@ -114,6 +101,7 @@ data class ProxyEntity(
     var ikev2Bean: IKEv2Bean? = null,
     var sstpBean: SSTPBean? = null,
     var masqueBean: MASQUEBean? = null,
+    var netBirdBean: NetBirdBean? = null,
     var tailscaleBean: TailscaleBean? = null,
     var tailcatBean: TailcatBean? = null,
     var shadowTLSBean: ShadowTLSBean? = null,
@@ -158,6 +146,7 @@ data class ProxyEntity(
         const val TYPE_TAILCAT = 33
         const val TYPE_IKEV2 = 34
         const val TYPE_SSTP = 35
+        const val TYPE_NETBIRD = 36
         const val TYPE_CUSTOM_PLUGIN = 997
         const val TYPE_CONFIG = 998
         const val TYPE_NEKO = 999 // Deleted
@@ -254,6 +243,7 @@ data class ProxyEntity(
             TYPE_IKEV2 -> ikev2Bean = BeanConverters.ikev2Deserialize(byteArray)
             TYPE_SSTP -> sstpBean = BeanConverters.sstpDeserialize(byteArray)
             TYPE_MASQUE -> masqueBean = BeanConverters.masqueDeserialize(byteArray)
+            TYPE_NETBIRD -> netBirdBean = BeanConverters.netBirdDeserialize(byteArray)
             TYPE_TAILSCALE -> tailscaleBean = BeanConverters.tailscaleDeserialize(byteArray)
             TYPE_TAILCAT -> tailcatBean = BeanConverters.tailcatDeserialize(byteArray)
             TYPE_TUIC -> tuicBean = BeanConverters.tuicDeserialize(byteArray)
@@ -274,10 +264,10 @@ data class ProxyEntity(
     fun displayAddress() = requireBean().displayAddress()
     fun displayNameForService(): String {
         val profileName = displayName()
-        val groupName = if (DataStore.showGroupInNotification.getBlocking()) runBlocking {
-            SagerDatabase.groupDao.getById(groupId).firstOrNull()?.displayName()
-        } else {
-            null
+        val groupName = ifOrNull(DataStore.showGroupInNotification.getBlocking()) {
+            runBlocking {
+                SagerDatabase.groupDao.getById(groupId).firstOrNull()?.displayName()
+            }
         }
         return if (groupName == null) profileName else "[$groupName] $profileName"
     }
@@ -301,6 +291,7 @@ data class ProxyEntity(
             TYPE_IKEV2 -> ikev2Bean
             TYPE_SSTP -> sstpBean
             TYPE_MASQUE -> masqueBean
+            TYPE_NETBIRD -> netBirdBean
             TYPE_TAILSCALE -> tailscaleBean
             TYPE_TAILCAT -> tailcatBean
             TYPE_TUIC -> tuicBean
@@ -338,6 +329,7 @@ data class ProxyEntity(
         TYPE_CUSTOM_PLUGIN -> false
         TYPE_SNELL -> false
         TYPE_MASQUE -> false
+        TYPE_NETBIRD -> false
         TYPE_TAILSCALE -> false
         TYPE_TAILCAT -> false
         TYPE_SSTP -> false
@@ -381,108 +373,22 @@ data class ProxyEntity(
 
     private val exportName get() = "${requireBean().displayName()}.json"
 
-    suspend fun exportConfig(): Pair<String, String> {
-        return with(requireBean()) {
-            StringBuilder().apply {
-                val config = buildConfig(this@ProxyEntity, forExport = true)
-                append(config.configJson)
-
-                if (!config.metadata.externalIndex.all { it.chain.isEmpty() }) {
-                    name = "profiles.txt"
-                }
-
-                val logLevel = DataStore.logLevel.get()
-                for ((chain) in config.metadata.externalIndex) {
-                    chain.entries.forEach { [port, profile] ->
-                        when (val bean = profile.requireBean()) {
-                            is MieruBean -> {
-                                append("\n\n")
-                                append(bean.buildMieruConfig(port, logLevel))
-                            }
-
-                            is NaiveBean -> {
-                                append("\n\n")
-                                append(bean.buildNaiveConfig(port))
-                            }
-
-                            is HysteriaBean -> {
-                                append("\n\n")
-                                append(bean.buildHysteriaConfig(port, false, null))
-                            }
-
-                            is JuicityBean -> {
-                                append("\n\n")
-                                append(bean.buildJuicityConfig(port, false))
-                            }
-
-                            is ShadowQUICBean -> {
-                                append("\n\n")
-                                append(bean.buildShadowQUICConfig(port, false, logLevel))
-                            }
-
-                            is CustomPluginBean -> {
-                                val repository = resolveRepository()
-                                val caInfo = readPluginCaInfo(repository.externalAssetsDir)
-                                val cacheDir = repository.cacheDir.invariantPathString()
-                                val shouldProtect = port in config.metadata.protectedPluginPorts
-                                val renderedConfig = bean.buildCustomPluginConfig(
-                                    port = port,
-                                    shouldProtect = shouldProtect,
-                                    logLevel = logLevel,
-                                    caPath = caInfo.path,
-                                    caContent = caInfo.content,
-                                    cacheDir = cacheDir,
-                                )
-                                val configName = bean.sanitizedConfigFileName(port)
-                                val context = CustomPluginRenderContext(
-                                    port = port,
-                                    shouldProtect = shouldProtect,
-                                    logLevel = logLevel,
-                                    protectPath = if (shouldProtect) protectPath else "",
-                                    caPath = caInfo.path,
-                                    caContent = caInfo.content,
-                                    cacheDir = cacheDir,
-                                    configFileToken = if (renderedConfig.isNotBlank()) configName else "",
-                                )
-                                val target = if (PlatformInfo.isAndroid) {
-                                    bean.pluginId.blankAsNull() ?: bean.executablePath.blankAsNull()
-                                } else {
-                                    bean.executablePath.blankAsNull() ?: bean.pluginId.blankAsNull()
-                                }
-                                val commandLine = (listOfNotNull(target) + bean.renderCommandArgs(context))
-                                    .joinToString(" ")
-                                val env = bean.renderEnvironment(context)
-                                if (commandLine.isNotBlank() || env.isNotEmpty() || renderedConfig.isNotBlank()) {
-                                    append("\n\n")
-                                    if (commandLine.isNotBlank()) {
-                                        append(commandLine)
-                                    }
-                                    if (env.isNotEmpty()) {
-                                        if (commandLine.isNotBlank()) append("\n")
-                                        for ((key, value) in env) {
-                                            append("$key=$value\n")
-                                        }
-                                    }
-                                    if (renderedConfig.isNotBlank()) {
-                                        if (commandLine.isNotBlank() || env.isNotEmpty()) append("\n")
-                                        append(renderedConfig)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }.toString()
-        } to exportName
-    }
+    suspend fun exportConfig(): Pair<String, String> =
+        buildConfig(this, forExport = true).configJson to exportName
 
     suspend fun exportOutbound(): Pair<String, String> = buildSingBoxOutbound(requireBean()) to exportName
 
     suspend fun needExternal(): Boolean {
         return when (type) {
-            TYPE_MIERU -> true
-            TYPE_SHADOWQUIC -> true
+            TYPE_SHADOWQUIC -> DataStore.providerShadowQUIC.get() != ProtocolProvider.CORE
             TYPE_CUSTOM_PLUGIN -> true
+
+            TYPE_MIERU -> {
+                val bean = requireNotNull(mieruBean)
+                bean.portRange.isNotBlank() ||
+                    !bean.protocol.equals(MieruBean.PROTOCOL_TCP, ignoreCase = true) ||
+                    DataStore.providerMieru.get() != ProtocolProvider.CORE
+            }
 
             TYPE_HYSTERIA -> !hysteriaBean!!.canUseSingBox()
 
@@ -626,6 +532,11 @@ data class ProxyEntity(
             is MASQUEBean -> {
                 type = TYPE_MASQUE
                 masqueBean = bean
+            }
+
+            is NetBirdBean -> {
+                type = TYPE_NETBIRD
+                netBirdBean = bean
             }
 
             is TailscaleBean -> {

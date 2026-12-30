@@ -1,44 +1,66 @@
 package fr.husi.ui.profile
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.navigation3.runtime.result.ResultEffect
+import com.ernestoyaquello.dragdropswipelazycolumn.AllowedSwipeDirections
+import com.ernestoyaquello.dragdropswipelazycolumn.DragDropSwipeLazyColumn
+import com.ernestoyaquello.dragdropswipelazycolumn.DraggableSwipeableItem
+import com.ernestoyaquello.dragdropswipelazycolumn.config.DraggableSwipeableItemColors
 import fr.husi.compose.IconMaskColors
 import fr.husi.compose.IconMaskShapes
 import fr.husi.compose.MaskedIcon
 import fr.husi.compose.MultilineTextField
 import fr.husi.compose.PasswordPreference
 import fr.husi.compose.PreferenceCategory
+import fr.husi.compose.PreferenceType
+import fr.husi.compose.SimpleIconButton
 import fr.husi.compose.TextFieldPreference
 import fr.husi.compose.UIntegerTextField
+import fr.husi.compose.material3.Icon
 import fr.husi.compose.material3.Text
 import fr.husi.compose.preferenceGroup
+import fr.husi.fmt.wireguard.WireGuardPeer
 import fr.husi.ktx.contentOrUnset
 import fr.husi.resources.Res
-import fr.husi.resources.copyright
-import fr.husi.resources.directions_boat
+import fr.husi.resources.custom_plugin_approved_ids_add
+import fr.husi.resources.delete
 import fr.husi.resources.domain
+import fr.husi.resources.drag_indicator
+import fr.husi.resources.edit
 import fr.husi.resources.emoji_symbols
-import fr.husi.resources.fingerprint
 import fr.husi.resources.listen_port
 import fr.husi.resources.mtu
-import fr.husi.resources.persistent_keepalive_interval
-import fr.husi.resources.pre_shared_key
 import fr.husi.resources.profile_config
 import fr.husi.resources.profile_name
 import fr.husi.resources.proxy_cat
 import fr.husi.resources.public_icon
-import fr.husi.resources.replay
-import fr.husi.resources.reserved
-import fr.husi.resources.router
-import fr.husi.resources.server_address
-import fr.husi.resources.server_port
 import fr.husi.resources.ssh_private_key
 import fr.husi.resources.stream
+import fr.husi.resources.peers
 import fr.husi.resources.vpn_key
 import fr.husi.resources.wireguard_local_address
-import fr.husi.resources.wireguard_public_key
 import fr.husi.ui.NavRoutes
+import kotlin.random.Random
 import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.vectorResource
 
 @Composable
 fun WireGuardSettingsScreen(
@@ -46,6 +68,7 @@ fun WireGuardSettingsScreen(
     isSubscription: Boolean,
     onResult: (updated: Boolean) -> Unit,
     onOpenConfigEditor: (NavRoutes.ConfigEditor) -> Unit,
+    onOpenWireGuardPeerEditor: (NavRoutes.WireGuardPeerEditor) -> Unit,
 ) {
     val viewModel: WireGuardSettingsViewModel = profileEditorViewModel(
         profileId = profileId,
@@ -54,194 +77,267 @@ fun WireGuardSettingsScreen(
         WireGuardSettingsViewModel()
     }
 
+    val peerEditorResultKey = rememberSaveable {
+        val number = viewModel.editingId.takeIf { it >= 0 } ?: Random.nextLong()
+        "wireguard-peer-editor-$number"
+    }
+    ResultEffect<WireGuardPeer>(resultKey = peerEditorResultKey) { peer ->
+        viewModel.onPeerEdited(peer)
+    }
+
     ProfileSettingsScreenScaffold(
         title = Res.string.profile_config,
         viewModel = viewModel,
         onResult = onResult,
         onOpenConfigEditor = onOpenConfigEditor,
     ) { uiState, _ ->
-        wireGuardSettings(uiState as WireGuardUiState, viewModel)
+        wireGuardSettings(
+            uiState = uiState as WireGuardUiState,
+            viewModel = viewModel,
+            onAddPeer = {
+                viewModel.editingPeerIndex = -1
+                onOpenWireGuardPeerEditor(
+                    NavRoutes.WireGuardPeerEditor(
+                        initialPeer = WireGuardPeer(),
+                        resultKey = peerEditorResultKey,
+                    ),
+                )
+            },
+            onEditPeer = { index, peer ->
+                viewModel.editingPeerIndex = index
+                onOpenWireGuardPeerEditor(
+                    NavRoutes.WireGuardPeerEditor(
+                        initialPeer = peer,
+                        resultKey = peerEditorResultKey,
+                    ),
+                )
+            },
+        )
     }
 }
 
 private fun LazyListScope.wireGuardSettings(
     uiState: WireGuardUiState,
     viewModel: WireGuardSettingsViewModel,
+    onAddPeer: () -> Unit,
+    onEditPeer: (index: Int, peer: WireGuardPeer) -> Unit,
 ) {
     preferenceGroup {
-        TextFieldPreference(
-            value = uiState.name,
-            onValueChange = { viewModel.setName(it) },
-            title = { Text(stringResource(Res.string.profile_name)) },
-            textToValue = { it },
-            icon = {
-                MaskedIcon(
-                    Res.drawable.emoji_symbols,
-                    color = IconMaskColors.IconCyan,
-                )
-            },
-            summary = { Text(contentOrUnset(uiState.name)) },
-            valueToText = { it },
-        )
+        item("name", PreferenceType.TEXT_FIELD) {
+            TextFieldPreference(
+                value = uiState.name,
+                onValueChange = { viewModel.setName(it) },
+                title = { Text(stringResource(Res.string.profile_name)) },
+                textToValue = { it },
+                icon = {
+                    MaskedIcon(
+                        Res.drawable.emoji_symbols,
+                        color = IconMaskColors.IconCyan,
+                    )
+                },
+                summary = { Text(contentOrUnset(uiState.name)) },
+                valueToText = { it },
+            )
+        }
     }
 
-    item("category_proxy") {
+    item("category_proxy", PreferenceType.CATEGORY) {
         PreferenceCategory(text = { Text(stringResource(Res.string.proxy_cat)) })
     }
     preferenceGroup {
-        TextFieldPreference(
-            value = uiState.address,
-            onValueChange = { viewModel.setAddress(it) },
-            title = { Text(stringResource(Res.string.server_address)) },
-            textToValue = { it },
-            icon = {
-                MaskedIcon(
-                    Res.drawable.router,
-                    color = IconMaskColors.IconLightBlue,
+        item("local_address", PreferenceType.TEXT_FIELD) {
+            TextFieldPreference(
+                value = uiState.localAddress,
+                onValueChange = { viewModel.setLocalAddress(it) },
+                title = { Text(stringResource(Res.string.wireguard_local_address)) },
+                textToValue = { it },
+                icon = {
+                    MaskedIcon(
+                        Res.drawable.domain,
+                        color = IconMaskColors.IconLavender,
+                    )
+                },
+                summary = { Text(contentOrUnset(uiState.localAddress)) },
+                valueToText = { it },
+                textField = { state, onOk ->
+                    MultilineTextField(state, onOk)
+                },
+            )
+        }
+        item("private_key", PreferenceType.TEXT_FIELD) {
+            PasswordPreference(
+                value = uiState.privateKey,
+                onValueChange = { viewModel.setPrivateKey(it) },
+                title = { Text(stringResource(Res.string.ssh_private_key)) },
+                icon = {
+                    MaskedIcon(
+                        Res.drawable.vpn_key,
+                        color = IconMaskColors.IconLightGreen,
+                        shape = IconMaskShapes.credential(),
+                    )
+                },
+            )
+        }
+        item("mtu", PreferenceType.TEXT_FIELD) {
+            TextFieldPreference(
+                value = uiState.mtu,
+                onValueChange = { viewModel.setMtu(it) },
+                title = { Text(stringResource(Res.string.mtu)) },
+                textToValue = { it.toIntOrNull() ?: 1420 },
+                icon = {
+                    MaskedIcon(
+                        Res.drawable.public_icon,
+                        color = IconMaskColors.IconLightYellow,
+                    )
+                },
+                summary = { Text(contentOrUnset(uiState.mtu.toString())) },
+                valueToText = { it.toString() },
+                textField = { state, onOk ->
+                    UIntegerTextField(state, onOk)
+                },
+            )
+        }
+        item("listen_port", PreferenceType.TEXT_FIELD) {
+            TextFieldPreference(
+                value = uiState.listenPort,
+                onValueChange = { viewModel.setListenPort(it) },
+                title = { Text(stringResource(Res.string.listen_port)) },
+                textToValue = { it.toIntOrNull() ?: 0 },
+                icon = {
+                    MaskedIcon(
+                        Res.drawable.stream,
+                        color = IconMaskColors.IconLightBlue,
+                    )
+                },
+                summary = { Text(contentOrUnset(uiState.listenPort)) },
+                valueToText = { it.toString() },
+                textField = { state, onOk ->
+                    UIntegerTextField(state, onOk)
+                },
+            )
+        }
+    }
+
+    item("category_peers", PreferenceType.CATEGORY) {
+        PreferenceCategory(text = { Text(stringResource(Res.string.peers)) })
+    }
+    item("add_peer") {
+        ProfileListAddButton(
+            text = stringResource(Res.string.custom_plugin_approved_ids_add),
+            onClick = onAddPeer,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+    }
+    item("peers_list") {
+        val density = LocalDensity.current
+        val windowInfo = LocalWindowInfo.current
+        val maxHeight =
+            with(density) { windowInfo.containerSize.height.toDp() }.takeIf { it > 0.dp } ?: 480.dp
+        DragDropSwipeLazyColumn(
+            modifier = Modifier.fillMaxWidth().heightIn(max = maxHeight),
+            items = uiState.peers,
+            key = { it.id },
+            contentType = { 0 },
+            userScrollEnabled = false,
+            onIndicesChangedViaDragAndDrop = { viewModel.submitPeerReorder(it) },
+        ) { i, item ->
+            DraggableSwipeableItem(
+                modifier = Modifier.animateDraggableSwipeableItem(),
+                colors = DraggableSwipeableItemColors.createRemembered(
+                    containerBackgroundColor = Color.Transparent,
+                    containerBackgroundColorWhileDragged = Color.Transparent,
+                ),
+                allowedSwipeDirections = AllowedSwipeDirections.None,
+            ) {
+                WireGuardPeerCard(
+                    peer = item.peer,
+                    onEdit = { onEditPeer(i, item.peer) },
+                    onRemove = { viewModel.removePeer(i) },
+                    dragHandleModifier = Modifier.dragDropModifier(),
                 )
-            },
-            summary = { Text(contentOrUnset(uiState.address)) },
-            valueToText = { it },
-        )
-        TextFieldPreference(
-            value = uiState.port,
-            onValueChange = { viewModel.setPort(it) },
-            title = { Text(stringResource(Res.string.server_port)) },
-            textToValue = { it.toIntOrNull() ?: 51820 },
-            icon = {
-                MaskedIcon(
-                    Res.drawable.directions_boat,
-                    color = IconMaskColors.IconLightOrange,
-                )
-            },
-            summary = { Text(contentOrUnset(uiState.port)) },
-            valueToText = { it.toString() },
-            textField = { state, onOk ->
-                UIntegerTextField(state, onOk)
-            },
-        )
-        TextFieldPreference(
-            value = uiState.localAddress,
-            onValueChange = { viewModel.setLocalAddress(it) },
-            title = { Text(stringResource(Res.string.wireguard_local_address)) },
-            textToValue = { it },
-            icon = {
-                MaskedIcon(
-                    Res.drawable.domain,
-                    color = IconMaskColors.IconLavender,
-                )
-            },
-            summary = { Text(contentOrUnset(uiState.localAddress)) },
-            valueToText = { it },
-            textField = { state, onOk ->
-                MultilineTextField(state, onOk)
-            },
-        )
-        PasswordPreference(
-            value = uiState.privateKey,
-            onValueChange = { viewModel.setPrivateKey(it) },
-            title = { Text(stringResource(Res.string.ssh_private_key)) },
-            icon = {
-                MaskedIcon(
-                    Res.drawable.vpn_key,
-                    color = IconMaskColors.IconLightGreen,
-                    shape = IconMaskShapes.credential(),
-                )
-            },
-        )
-        TextFieldPreference(
-            value = uiState.publicKey,
-            onValueChange = { viewModel.setPublicKey(it) },
-            title = { Text(stringResource(Res.string.wireguard_public_key)) },
-            textToValue = { it },
-            icon = {
-                MaskedIcon(Res.drawable.copyright, color = IconMaskColors.IconCyan)
-            },
-            summary = { Text(contentOrUnset(uiState.publicKey)) },
-            valueToText = { it },
-        )
-        PasswordPreference(
-            value = uiState.preSharedKey,
-            onValueChange = { viewModel.setPreSharedKey(it) },
-            title = { Text(stringResource(Res.string.pre_shared_key)) },
-            icon = {
-                MaskedIcon(
-                    resource = Res.drawable.vpn_key,
-                    color = IconMaskColors.IconCoral,
-                    shape = IconMaskShapes.risk(),
-                )
-            },
-        )
-        TextFieldPreference(
-            value = uiState.mtu,
-            onValueChange = { viewModel.setMtu(it) },
-            title = { Text(stringResource(Res.string.mtu)) },
-            textToValue = { it.toIntOrNull() ?: 1420 },
-            icon = {
-                MaskedIcon(
-                    Res.drawable.public_icon,
-                    color = IconMaskColors.IconLightYellow,
-                )
-            },
-            summary = { Text(contentOrUnset(uiState.mtu.toString())) },
-            valueToText = { it.toString() },
-            textField = { state, onOk ->
-                UIntegerTextField(state, onOk)
-            },
-        )
-        TextFieldPreference(
-            value = uiState.reserved,
-            onValueChange = { viewModel.setReserved(it) },
-            title = { Text(stringResource(Res.string.reserved)) },
-            textToValue = { it },
-            icon = {
-                MaskedIcon(
-                    resource = Res.drawable.fingerprint,
-                    color = IconMaskColors.IconCoral,
-                    shape = IconMaskShapes.route(),
-                )
-            },
-            summary = { Text(contentOrUnset(uiState.reserved)) },
-            valueToText = { it },
-            textField = { state, onOk ->
-                MultilineTextField(state, onOk)
-            },
-        )
-        TextFieldPreference(
-            value = uiState.listenPort,
-            onValueChange = { viewModel.setListenPort(it) },
-            title = { Text(stringResource(Res.string.listen_port)) },
-            textToValue = { it.toIntOrNull() ?: 0 },
-            icon = {
-                MaskedIcon(
-                    Res.drawable.stream,
-                    color = IconMaskColors.IconLightBlue,
-                )
-            },
-            summary = { Text(contentOrUnset(uiState.listenPort)) },
-            valueToText = { it.toString() },
-            textField = { state, onOk ->
-                UIntegerTextField(state, onOk)
-            },
-        )
-        TextFieldPreference(
-            value = uiState.persistentKeepaliveInterval,
-            onValueChange = { viewModel.setPersistentKeepaliveInterval(it) },
-            title = { Text(stringResource(Res.string.persistent_keepalive_interval)) },
-            textToValue = { it.toIntOrNull() ?: 0 },
-            icon = {
-                MaskedIcon(
-                    Res.drawable.replay,
-                    color = IconMaskColors.IconLightOrange,
-                )
-            },
-            summary = {
-                Text(contentOrUnset(uiState.persistentKeepaliveInterval))
-            },
-            valueToText = { it.toString() },
-            textField = { state, onOk ->
-                UIntegerTextField(state, onOk)
-            },
-        )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WireGuardPeerCard(
+    peer: WireGuardPeer,
+    onEdit: () -> Unit,
+    onRemove: () -> Unit,
+    dragHandleModifier: Modifier,
+    modifier: Modifier = Modifier,
+) {
+    OutlinedCard(
+        onClick = onEdit,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        elevation = CardDefaults.elevatedCardElevation(),
+        border = CardDefaults.outlinedCardBorder(),
+    ) {
+        Row(modifier = Modifier.fillMaxWidth()) {
+            Icon(
+                imageVector = vectorResource(Res.drawable.drag_indicator),
+                contentDescription = "Drag to reorder",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .align(Alignment.CenterVertically)
+                    .size(40.dp)
+                    .padding(8.dp)
+                    .then(dragHandleModifier),
+            )
+            Column(modifier = Modifier.weight(1f).padding(vertical = 4.dp)) {
+                val peerTag = peer.tag.trim()
+                val displayAddress = peer.displayAddress()
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 0.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = peerTag.ifEmpty { contentOrUnset(displayAddress) },
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    SimpleIconButton(
+                        imageVector = vectorResource(Res.drawable.edit),
+                        contentDescription = stringResource(Res.string.edit),
+                        modifier = Modifier.size(40.dp),
+                        onClick = onEdit,
+                    )
+                    SimpleIconButton(
+                        imageVector = vectorResource(Res.drawable.delete),
+                        contentDescription = stringResource(Res.string.delete),
+                        modifier = Modifier.size(40.dp),
+                        onClick = onRemove,
+                    )
+                }
+
+                if (peerTag.isNotEmpty() && displayAddress.isNotBlank()) {
+                    Text(
+                        text = displayAddress,
+                        modifier = Modifier.fillMaxWidth().padding(end = 16.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.tertiary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                if (peer.publicKey.isNotBlank()) {
+                    Text(
+                        text = peer.publicKey,
+                        modifier = Modifier.fillMaxWidth().padding(end = 16.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.outline,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
     }
 }

@@ -1,7 +1,9 @@
 package fr.husi.fmt.tailscale
 
-import fr.husi.fmt.SingBoxConstants
-import fr.husi.fmt.SingBoxOptions
+import fr.husi.fmt.singbox.SingBoxConstants
+import fr.husi.fmt.singbox.SingBoxOptions
+import fr.husi.fmt.singbox.toLegacyListable
+import fr.husi.fmt.singbox.toListable
 import fr.husi.ktx.blankAsNull
 import fr.husi.ktx.listByLineOrComma
 import fr.husi.platform.PlatformInfo
@@ -23,9 +25,9 @@ fun buildSingBoxEndpointTailscaleBean(
         advertise_routes = (bean.advertiseRoutes.blankAsNull()?.listByLineOrComma().orEmpty() + extraRoutes)
             .distinct()
             .takeIf { it.isNotEmpty() }
-            ?.toMutableList()
+            ?.toListable()
         advertise_exit_node = bean.advertiseExitNode.takeIf { it }
-        advertise_tags = bean.advertiseTags.blankAsNull()?.listByLineOrComma()?.toMutableList()
+        advertise_tags = bean.advertiseTags.blankAsNull()?.listByLineOrComma()?.toLegacyListable()
         listen_port = bean.listenPort.takeIf { it > 0 }
         if (!PlatformInfo.isAndroid) {
             taildrop_directory = bean.taildropDirectory.blankAsNull()

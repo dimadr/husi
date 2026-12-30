@@ -2,6 +2,7 @@ package fr.husi.group
 
 import fr.husi.database.ProxyGroup
 import fr.husi.database.SubscriptionBean
+import fr.husi.fmt.singbox.SingBoxConstants.TYPE_NETBIRD
 import fr.husi.fmt.AbstractBean
 import fr.husi.fmt.hysteria.parseHysteria1Json
 import fr.husi.fmt.openconnect.parseOpenConnectConfig
@@ -117,14 +118,9 @@ object RawUpdater : GroupUpdater() {
         if (text.contains("[Interface]")) {
             // wireguard
             try {
-                val beans = parseWireGuardConfig(text)
-                val hasFileName = fileName.isNotBlank()
-                for ([i, bean] in beans.withIndex()) {
-                    if (hasFileName) bean.name = bean.name.removeSuffix(".conf")
-                    if (beans.size > 1) bean.name += i
-                }
-                proxies.addAll(beans)
-                return proxies
+                val bean = parseWireGuardConfig(text)
+                if (fileName.isNotBlank()) bean.name = fileName.removeSuffix(".conf")
+                return listOf(bean)
             } catch (e: Exception) {
                 Logs.w(e)
             }
@@ -204,7 +200,7 @@ object RawUpdater : GroupUpdater() {
                     } ?: errNotFound()
                 }
 
-                "peers" in json -> return parseOutbound(json)?.let {
+                "peers" in json || json["type"] == TYPE_NETBIRD -> return parseOutbound(json)?.let {
                     listOf(it)
                 } ?: errNotFound()
 

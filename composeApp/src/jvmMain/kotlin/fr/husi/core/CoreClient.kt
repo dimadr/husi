@@ -9,6 +9,14 @@ import com.squareup.wire.GrpcStreamingCall
 import fr.husi.ktx.Logs
 import fr.husi.ktx.invariantPathString
 import fr.husi.ktx.unUrlSafe
+import fr.husi.proto.daemon.NetBirdExitNodeSelection
+import fr.husi.proto.daemon.NetBirdLoginRequest
+import fr.husi.proto.daemon.NetBirdLogoutRequest
+import fr.husi.proto.daemon.NetBirdPingRequest
+import fr.husi.proto.daemon.NetBirdStatusRequest
+import fr.husi.proto.daemon.SetNetBirdExitNodeRequest
+import fr.husi.proto.daemon.SetNetBirdNetworksRequest
+import fr.husi.ui.vpn.NetBirdControl
 import fr.husi.proto.daemon.CancelTaildropReceivingRequest
 import fr.husi.proto.daemon.ClashMode
 import fr.husi.proto.daemon.ClashModeStatus
@@ -47,7 +55,7 @@ import fr.husi.proto.daemon.TailscaleReauthenticateRequest
 import fr.husi.proto.daemon.TailscaleSSHClientMessage
 import fr.husi.proto.daemon.TailscaleSSHServerMessage
 import fr.husi.proto.daemon.TailscaleStatusUpdate
-import fr.husi.proto.daemon.VPNAuthChallengeCancel
+import fr.husi.proto.daemon.VPNAuthTarget
 import fr.husi.proto.daemon.VPNAuthResponseSubmission
 import fr.husi.proto.daemon.VPNStatusUpdate
 import fr.husi.proto.daemon.Version
@@ -75,7 +83,7 @@ import fr.husi.proto.v1.LookupIPCountryRequest
 import fr.husi.proto.v1.MatchRuleSetsRequest
 import fr.husi.proto.v1.PingProtocol
 import fr.husi.proto.v1.PingRequest
-import fr.husi.proto.v1.PluginProcessSpec
+import fr.husi.proto.v1.PluginRuntime
 import fr.husi.proto.v1.ReadAndroidVPNTypeRequest
 import fr.husi.proto.v1.ResetNetworkRequest
 import fr.husi.proto.v1.RootCertificateStore
@@ -98,6 +106,7 @@ import io.grpc.health.v1.HealthCheckRequest
 import io.grpc.health.v1.HealthCheckResponse.ServingStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ClosedSendChannelException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -143,8 +152,10 @@ interface CoreClient {
     suspend fun getClashModeStatus(): ClashModeStatus
     fun subscribeClashMode(): Flow<ClashMode>
     suspend fun setClashMode(mode: String)
+    val netBird: NetBirdControl? get() = null
     fun subscribeVPNStatus(): Flow<VPNStatusUpdate>
     suspend fun submitVPNAuthResponse(submission: VPNAuthResponseSubmission)
+    suspend fun requestVPNDeviceCode(endpointTag: String, challengeId: String)
     suspend fun cancelVPNAuthChallenge(endpointTag: String, challengeId: String)
     fun subscribeTailscaleStatus(): Flow<TailscaleStatusUpdate>
     fun tailscalePing(tag: String, ip: String): Flow<TailscalePingResponse>
@@ -197,7 +208,7 @@ interface CoreClient {
         link: String,
         timeoutMs: Int,
         options: URLTestOptions = URLTestOptions(),
-        plugins: List<PluginProcessSpec> = emptyList(),
+        pluginRuntime: PluginRuntime? = null,
     ): Int
 
     suspend fun checkConfig(config: String)
@@ -376,10 +387,14 @@ class WireCoreClient internal constructor(
         coroutineScope {
             val [outbound, inbound] = call.executeIn(this)
             val sender = launch {
-                requests.collect {
-                    outbound.send(it)
+                try {
+                    requests.collect { request ->
+                        outbound.send(request)
+                    }
+                    outbound.close()
+                } catch (_: ClosedSendChannelException) {
+                    // Server closed the stream; inbound delivers the gRPC status.
                 }
-                outbound.close()
             }
             try {
                 emitAll(
@@ -459,6 +474,33 @@ class WireCoreClient internal constructor(
         unary({ started.SetClashMode() }, ClashMode(mode = mode))
     }
 
+    override val netBird = object : NetBirdControl {
+        override fun status(tag: String) =
+            oneShotStream({ started.SubscribeNetBirdStatus() }, NetBirdStatusRequest(endpointTag = tag))
+
+        override fun ping(tag: String, publicKey: String) =
+            oneShotStream({ started.StartNetBirdPing() }, NetBirdPingRequest(endpointTag = tag, publicKey = publicKey))
+
+        override suspend fun login(tag: String) {
+            unary({ started.NetBirdLogin() }, NetBirdLoginRequest(endpointTag = tag))
+        }
+
+        override suspend fun logout(tag: String) {
+            unary({ started.NetBirdLogout() }, NetBirdLogoutRequest(endpointTag = tag))
+        }
+
+        override suspend fun selectExitNode(tag: String, selection: NetBirdExitNodeSelection) {
+            unary({ started.SetNetBirdExitNode() }, SetNetBirdExitNodeRequest(endpointTag = tag, selection = selection))
+        }
+
+        override suspend fun setNetworksEnabled(tag: String, ids: List<String>, enabled: Boolean) {
+            unary(
+                { started.SetNetBirdNetworks() },
+                SetNetBirdNetworksRequest(endpointTag = tag, networkIDs = ids, enabled = enabled),
+            )
+        }
+    }
+
     override fun subscribeVPNStatus(): Flow<VPNStatusUpdate> =
         stream({ started.SubscribeVPNStatus() }, Unit)
 
@@ -466,10 +508,17 @@ class WireCoreClient internal constructor(
         unary({ started.SubmitVPNAuthResponse() }, submission)
     }
 
+    override suspend fun requestVPNDeviceCode(endpointTag: String, challengeId: String) {
+        unary(
+            { started.RequestVPNDeviceCode() },
+            VPNAuthTarget(endpointTag = endpointTag, challengeID = challengeId),
+        )
+    }
+
     override suspend fun cancelVPNAuthChallenge(endpointTag: String, challengeId: String) {
         unary(
             { started.CancelVPNAuthChallenge() },
-            VPNAuthChallengeCancel(endpointTag = endpointTag, challengeID = challengeId),
+            VPNAuthTarget(endpointTag = endpointTag, challengeID = challengeId),
         )
     }
 
@@ -588,7 +637,7 @@ class WireCoreClient internal constructor(
         link: String,
         timeoutMs: Int,
         options: URLTestOptions,
-        plugins: List<PluginProcessSpec>,
+        pluginRuntime: PluginRuntime?,
     ): Int {
         val request = StandaloneURLTestRequest(
             config = config,
@@ -596,11 +645,10 @@ class WireCoreClient internal constructor(
             link = link,
             timeout_ms = timeoutMs,
             options = options,
-            plugins = plugins,
+            plugin_runtime = pluginRuntime,
         )
-        // Host-side plugin startup grace is 500 ms; give the RPC a little headroom
-        // beyond the pure network timeout when plugins are involved.
-        val pluginHeadroomMs = if (plugins.isEmpty()) {
+        // Allow for first-use SOCKS readiness in the temporary instance.
+        val pluginHeadroomMs = if (pluginRuntime == null) {
             0
         } else {
             3000

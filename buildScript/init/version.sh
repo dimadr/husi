@@ -8,7 +8,7 @@ GO_VERSION="1.27.5"
 # renovate: datasource=node-version depName=node
 NODE_VERSION="26.15.1"
 # renovate: datasource=github-releases depName=rust-lang/rust
-RUST_VERSION="1.100.1"
+RUST_VERSION="1.101.0"
 # The only JDK in use: CI builds with it (.github/actions/setup-jbr), and its
 # modules are bundled into the Windows JBR packages and the Linux AppImage.
 # JAVA_VERSION is the JBR feature version: the host jlink links these jmods,
@@ -28,7 +28,7 @@ NFPM_VERSION="2.49.2"
 APPIMAGETOOL_VERSION="1.9.1"
 # renovate: datasource=github-releases depName=AppImage/type2-runtime
 APPIMAGE_RUNTIME_VERSION="20251108"
-PROTOC_VERSION="37.0"
+PROTOC_VERSION="37.1"
 # renovate: datasource=github-releases depName=JetBrains/kotlin
 KOTLINC_VERSION="2.5.0"
 
@@ -36,4 +36,4 @@ KOTLINC_VERSION="2.5.0"
 GEOIP_VERSION="20261212"
 
 # renovate: datasource=github-releases depName=v2fly/domain-list-community
-GEOSITE_VERSION="20261220040742"
+GEOSITE_VERSION="20261228130419"

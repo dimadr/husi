@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalStdlibApi::class)
+
 package fr.husi.database
 
 import androidx.room3.Room
@@ -6,8 +8,8 @@ import androidx.room3.withWriteTransaction
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import fr.husi.fmt.BeanConverters
-import fr.husi.fmt.SingBoxConstants
 import fr.husi.fmt.mieru.MieruBean
+import fr.husi.fmt.singbox.SingBoxConstants
 import fr.husi.fmt.socks.SOCKSBean
 import fr.husi.fmt.sstp.SSTPBean
 import java.io.File
@@ -64,17 +66,17 @@ class Room3CompatibilityTest {
                 val socks = SOCKSBean().also { it.serverAddress = "proxy.example.com" }
                 val subscription = SubscriptionBean().also { it.link = "https://example.com/sub" }
                 for (startWithNull in listOf(true, false)) {
-                    val group = ProxyGroup(subscription = if (startWithNull) null else subscription)
+                    val group = ProxyGroup(subscription = ifOrNull(!startWithNull) { subscription })
                     group.id = database.groupDao().createGroup(group)
                     val proxy = ProxyEntity(
                         groupId = group.id,
-                        socksBean = if (startWithNull) null else socks,
+                        socksBean = ifOrNull(!startWithNull) { socks },
                     )
                     proxy.id = database.proxyDao().addProxy(proxy)
                     verifyStoredBeans(proxy, group)
 
-                    proxy.socksBean = if (startWithNull) socks else null
-                    group.subscription = if (startWithNull) subscription else null
+                    proxy.socksBean = ifOrNull(startWithNull) { socks }
+                    group.subscription = ifOrNull(startWithNull) { subscription }
                     database.proxyDao().updateProxy(proxy)
                     database.groupDao().updateGroup(group)
                     verifyStoredBeans(proxy, group)
@@ -243,6 +245,7 @@ class Room3CompatibilityTest {
                 assertEquals(SingBoxConstants.TLS_FRAGMENT_RECORD, rules.getValue(2L).tlsFragment)
                 assertEquals("", rules.getValue(3L).tlsFragment)
                 assertEquals(false, rules.getValue(1L).resolveRouteOnly)
+                assertEquals("", rules.getValue(1L).outboundParameters)
 
                 val resolveRuleId = database.rulesDao().createRule(
                     RuleEntity(
@@ -250,9 +253,12 @@ class Room3CompatibilityTest {
                         enabled = true,
                         action = SingBoxConstants.ACTION_RESOLVE,
                         resolveRouteOnly = true,
+                        outboundParameters = """{"peer":"jp"}""",
                     ),
                 )
-                assertTrue(assertNotNull(database.rulesDao().getById(resolveRuleId)).resolveRouteOnly)
+                val storedRule = assertNotNull(database.rulesDao().getById(resolveRuleId))
+                assertTrue(storedRule.resolveRouteOnly)
+                assertEquals("""{"peer":"jp"}""", storedRule.outboundParameters)
 
                 val group = ProxyGroup(name = "sstp-group")
                 group.id = database.groupDao().createGroup(group)

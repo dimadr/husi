@@ -22,6 +22,7 @@ import fr.husi.core.StunPhase
 import fr.husi.core.chainHops
 import fr.husi.core.failure
 import fr.husi.ktx.formatBytes
+import fr.husi.ktx.formatGoDurationSeconds
 import fr.husi.ktx.formatMemoryBytes
 import fr.husi.ktx.joinAddress
 import fr.husi.ktx.splitAddress
@@ -34,8 +35,10 @@ import fr.husi.proto.daemon.STUNTestProgress
 import fr.husi.proto.daemon.ServiceStatus
 import fr.husi.proto.daemon.Status
 import fr.husi.ui.log.logLevels
+import fr.husi.vpn.VPN_ENDPOINT_TYPE_IKEV2
 import fr.husi.vpn.VPN_ENDPOINT_TYPE_OPENCONNECT
 import fr.husi.vpn.VPN_ENDPOINT_TYPE_OPENVPN
+import fr.husi.vpn.VPN_ENDPOINT_TYPE_SSTP
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -57,7 +60,7 @@ import java.util.Locale
 
 internal abstract class ApiClientCommand(name: String) : CliktCommand(name) {
     protected val root by requireObject<DesktopMain>()
-    private val api: ApiCommand
+    protected val api: ApiCommand
         get() = generateSequence(currentContext) { it.parent }
             .map { it.command }
             .filterIsInstance<ApiCommand>()
@@ -173,10 +176,12 @@ class ApiCommand : CliktCommand("api") {
             ApiConnectionCommand(),
             ApiNetworkQualityCommand(),
             ApiStunCommand(),
-            ApiVpnCommand("VPN", ""),
             ApiVpnCommand("OpenConnect", VPN_ENDPOINT_TYPE_OPENCONNECT),
             ApiVpnCommand("OpenVPN", VPN_ENDPOINT_TYPE_OPENVPN),
+            ApiVpnCommand("IKEv2", VPN_ENDPOINT_TYPE_IKEV2),
+            ApiVpnCommand("SSTP", VPN_ENDPOINT_TYPE_SSTP),
             ApiTailscaleCommand(),
+            ApiNetBirdCommand(),
         )
     }
 
@@ -943,36 +948,8 @@ internal fun formatApiTime(millis: Long): String {
 }
 
 /** Go's `time.Duration.String()` truncated to seconds (`1h2m3s`), no spaces. */
-internal fun formatGoDuration(duration: Duration): String {
-    val totalSeconds = duration.inWholeSeconds.coerceAtLeast(0)
-    val hours = totalSeconds / 3600
-    val minutes = (totalSeconds % 3600) / 60
-    val seconds = totalSeconds % 60
-    return buildString {
-        when {
-            hours > 0 -> {
-                append(hours)
-                append('h')
-                append(minutes)
-                append('m')
-                append(seconds)
-                append('s')
-            }
-
-            minutes > 0 -> {
-                append(minutes)
-                append('m')
-                append(seconds)
-                append('s')
-            }
-
-            else -> {
-                append(seconds)
-                append('s')
-            }
-        }
-    }
-}
+internal fun formatGoDuration(duration: Duration): String =
+    formatGoDurationSeconds(duration.inWholeSeconds.coerceAtLeast(0))
 
 private fun apiInboundLabel(connection: Connection): String {
     if (connection.inbound.isEmpty()) return connection.inboundType

@@ -11,6 +11,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/xchacha20-poly1305/husi/libcore/v2/plugin/pluginoption"
 )
 
 func Test_BuildClass(t *testing.T) {
@@ -57,7 +58,7 @@ func TestDNSRuleActionFields(t *testing.T) {
 	generated := string(buildClass(option.DefaultDNSRule{}, "DNSRule"))
 
 	for _, field := range []string{
-		"var match_response: JsonElement? = null",
+		"var match_response: DNSRuleMatchResponse? = null",
 		"var action: String? = null",
 		"var race: Boolean? = null",
 		"var tag: String? = null",
@@ -76,6 +77,32 @@ func TestBindAddressMapsToString(t *testing.T) {
 	assert.NotContains(t, generated, "BindAddress")
 }
 
+func TestOmitZeroAndOutboundReferenceGeneration(t *testing.T) {
+	route := string(buildClass(option.RouteOptions{}, extendsBox))
+	assert.Contains(t, route, `@SerialName("final")`)
+	assert.Contains(t, route, "var final_: OutboundReference? = null")
+	assert.NotContains(t, route, ",omitzero")
+
+	selector := string(buildClass(option.SelectorOutboundOptions{}, "Outbound"))
+	assert.Contains(t, selector, `@SerialName("default")`)
+	assert.Contains(t, selector, "var default_: OutboundReference? = null")
+	assert.Contains(t, selector, "var outbounds: MutableList<OutboundReference>? = null")
+	assert.NotContains(t, selector, ",omitzero")
+
+	direct := string(buildClass(option.DirectOutboundOptions{}, "Outbound"))
+	assert.Contains(t, direct, "var detour: OutboundReference? = null")
+	assert.NotContains(t, direct, ",omitzero")
+
+	balancer := string(buildClass(pluginoption.BalancerOutboundOptions{}, "Outbound"))
+	assert.Contains(t, balancer, "var outbounds: MutableList<OutboundReference>? = null")
+
+	tailscale := string(buildClass(option.TailscaleEndpointOptions{}, "Endpoint"))
+	assert.Contains(t, tailscale, "var derp_servers: Listable<DERPServerOptions>? = null")
+	assert.Contains(t, tailscale, "var advertise_routes: Listable<String>? = null")
+	assert.Contains(t, tailscale, "var derp_dialer: DialerOptions? = null")
+	assert.Contains(t, tailscale, "var wireguard_dialer: DialerOptions? = null")
+}
+
 func TestGenerateOptionsStructure(t *testing.T) {
 	generated := string(generateOptions())
 
@@ -92,14 +119,26 @@ func TestGenerateOptionsStructure(t *testing.T) {
 		"open class NewDNSServerOptions : SingBoxOption() {",
 		"open class Service : SingBoxOption() {",
 		"open class User : SingBoxOption() {",
+		"open class DialerOptions : SingBoxOption() {",
 	} {
 		assert.Contains(t, generated, declaration)
+	}
+	assert.NotContains(t, generated, ",omitzero")
+	assert.NotContains(t, generated, ",omitempty")
+	for line := range strings.SplitSeq(generated, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "var `") {
+			nameEnd := strings.Index(trimmed[5:], "`")
+			require.Greater(t, nameEnd, 0, "unterminated backticked field name: %s", trimmed)
+			fieldName := trimmed[5 : 5+nameEnd]
+			assert.NotContains(t, fieldName, ",", "unexpected JSON tag option in field name: %s", trimmed)
+		}
 	}
 	assert.True(t, strings.HasSuffix(generated, "}\n"))
 }
 
 func TestGeneratedSingBoxOptionsUpToDate(t *testing.T) {
-	targetPath := filepath.Join("..", "..", "..", "..", "composeApp", "src", "jvmMain", "kotlin", "fr", "husi", "fmt", "SingBoxOptions.kt")
+	targetPath := filepath.Join("..", "..", "..", "..", "composeApp", "src", "jvmMain", "kotlin", "fr", "husi", "fmt", "singbox", "SingBoxOptions.kt")
 	existing, err := os.ReadFile(targetPath)
 	if errors.Is(err, os.ErrNotExist) {
 		t.Skipf("%s not found; skipping drift check outside full repository", targetPath)

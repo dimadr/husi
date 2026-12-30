@@ -280,7 +280,11 @@ object DataStore : ApplicationPreferences(
 
     val providerHysteria2 = configurationStore.int(Key.PROVIDER_HYSTERIA2) { ProtocolProvider.CORE }
     val providerJuicity = configurationStore.int(Key.PROVIDER_JUICITY) { ProtocolProvider.PLUGIN }
+    val providerMieru = configurationStore.int(Key.PROVIDER_MIERU) {
+        if (PlatformInfo.isAndroid) ProtocolProvider.PLUGIN else ProtocolProvider.CORE
+    }
     val providerNaive = configurationStore.int(Key.PROVIDER_NAIVE) { ProtocolProvider.CORE }
+    val providerShadowQUIC = configurationStore.int(Key.PROVIDER_SHADOWQUIC) { ProtocolProvider.CORE }
 
     val profileTrafficStatistics = configurationStore.boolean(Key.PROFILE_TRAFFIC_STATISTICS) { true }
     val certProvider = configurationStore.int(Key.CERT_PROVIDER) { CertProvider.MOZILLA }

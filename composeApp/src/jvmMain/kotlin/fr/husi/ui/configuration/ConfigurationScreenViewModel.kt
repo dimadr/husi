@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalCoroutinesApi::class)
+@file:OptIn(ExperimentalCoroutinesApi::class, ExperimentalStdlibApi::class)
 
 package fr.husi.ui.configuration
 
@@ -10,8 +10,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.input.key.Key as ComposeKey
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import fr.husi.bg.buildPluginSpecs
-import fr.husi.bg.initPlugins
 import fr.husi.database.DataStore
 import fr.husi.database.GroupManager
 import fr.husi.database.ProfileManager
@@ -25,6 +23,8 @@ import fr.husi.fmt.buildConfig
 import fr.husi.group.RawUpdater
 import fr.husi.ktx.Logs
 import fr.husi.ktx.SubscriptionFoundException
+import fr.husi.ktx.asOkioSource
+import fr.husi.ktx.forEachZipFile
 import fr.husi.ktx.isIpAddress
 import fr.husi.ktx.readableMessage
 import fr.husi.ktx.removeFirstMatched
@@ -37,7 +37,6 @@ import fr.husi.plugin.PluginNotFoundException
 import fr.husi.proto.v1.PingProtocol
 import fr.husi.repository.resolveRepository
 import io.github.vinceglb.filekit.PlatformFile
-import io.github.vinceglb.filekit.delete
 import org.koin.core.context.GlobalContext
 import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.readBytes
@@ -62,10 +61,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import okio.buffer
 import java.net.InetAddress
 import java.net.UnknownHostException
 import java.util.concurrent.ConcurrentHashMap
-import java.util.zip.ZipInputStream
 
 @Immutable
 sealed interface KeyAction {
@@ -467,37 +466,22 @@ class ConfigurationScreenViewModel(
             DataStore.connectionTestUnifiedDelay.get(),
             DataStore.connectionTestIgnoreHandshakeTime.get(),
         )
-        val cacheFiles = ArrayList<PlatformFile>()
 
         return try {
             val config = buildConfig(profile, forTest = true)
-            // A test build protects no plugin: the URL test has no protect service.
-            // Cert material still lands in cacheDir via hysteria/shadowquic
-            // builders and is cleaned up below.
-            val plugins = if (config.metadata.externalIndex.any { it.chain.isNotEmpty() }) {
-                val pluginConfigs = initPlugins(config.metadata, cacheFiles)
-                buildPluginSpecs(config.metadata, pluginConfigs)
-            } else {
-                emptyList()
-            }
-
             val result = coreClient.standaloneUrlTest(
                 config.configJson,
                 "",
                 testURL,
                 testTimeout,
                 testOptions,
-                plugins,
+                config.metadata.pluginRuntime,
             )
             TestResult.Success(result)
         } catch (e: PluginNotFoundException) {
             TestResult.Failure(FailureReason.PluginNotFound(e.plugin))
         } catch (e: Exception) {
             TestResult.Failure(FailureReason.Generic(e.readableMessage))
-        } finally {
-            cacheFiles.forEach {
-                it.delete()
-            }
         }
     }
 
@@ -589,12 +573,10 @@ class ConfigurationScreenViewModel(
         viewModelScope.launch {
             val profiles = withContext(Dispatchers.IO) { SagerDatabase.proxyDao.getByGroup(groupId).first() }
             val toClear = profiles.mapNotNull {
-                if (it.tx != 0L || it.rx != 0L) {
+                ifOrNull(it.tx != 0L || it.rx != 0L) {
                     it.tx = 0L
                     it.rx = 0L
                     it
-                } else {
-                    null
                 }
             }
             if (toClear.isNotEmpty()) withContext(Dispatchers.IO) {
@@ -607,13 +589,11 @@ class ConfigurationScreenViewModel(
         viewModelScope.launch {
             val profiles = withContext(Dispatchers.IO) { SagerDatabase.proxyDao.getByGroup(groupId).first() }
             val toClear = profiles.mapNotNull {
-                if (it.status != ProxyEntity.STATUS_INITIAL) {
+                ifOrNull(it.status != ProxyEntity.STATUS_INITIAL) {
                     it.status = ProxyEntity.STATUS_INITIAL
                     it.ping = 0
                     it.error = null
                     it
-                } else {
-                    null
                 }
             }
             if (toClear.isNotEmpty()) withContext(Dispatchers.IO) {
@@ -661,9 +641,7 @@ class ConfigurationScreenViewModel(
             val toDelete = profiles.mapNotNull {
                 val bean = it.requireBean()
                 val deduplication = Deduplication(bean, bean.javaClass.name)
-                if (uniqueProxies.add(deduplication)) {
-                    null
-                } else {
+                ifOrNull(!uniqueProxies.add(deduplication)) {
                     it
                 }
             }
@@ -705,22 +683,17 @@ class ConfigurationScreenViewModel(
         runOnIoDispatcher {
             try {
                 val fileName = file.name
-                val bytes = file.readBytes()
                 val proxies = mutableListOf<AbstractBean>()
                 if (fileName.endsWith(".zip")) {
-                    ZipInputStream(bytes.inputStream()).use { zip ->
-                        while (true) {
-                            val entry = zip.nextEntry ?: break
-                            if (entry.isDirectory) continue
-                            val fileText = zip.bufferedReader().readText()
-                            RawUpdater.parseRaw(fileText, entry.name)?.let { beans ->
+                    file.asOkioSource().buffer().use { source ->
+                        source.forEachZipFile(file) { name, entry ->
+                            RawUpdater.parseRaw(entry.readUtf8(), name)?.let { beans ->
                                 proxies.addAll(beans)
                             }
-                            zip.closeEntry()
                         }
                     }
                 } else {
-                    val fileText = bytes.decodeToString()
+                    val fileText = file.readBytes().decodeToString()
                     RawUpdater.parseRaw(fileText, fileName)?.let { beans ->
                         proxies.addAll(beans)
                     }

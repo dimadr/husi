@@ -4,7 +4,6 @@ import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
@@ -55,8 +54,10 @@ class TaildropShareActivity : ComposeActivity() {
                     sessions = sessions,
                     onDismiss = ::finish,
                     onSelect = { endpoint, peer ->
-                        val sources = shared.mapNotNull { item -> item.open(contentResolver) }
-                        val _ = sendManager.send(endpoint.endpointTag, peer.stableId, peer.displayName, sources)
+                        val sources = openSharedItems(shared, contentResolver)
+                        if (sources.isNotEmpty()) {
+                            val _ = sendManager.send(endpoint.endpointTag, peer.stableId, peer.displayName, sources)
+                        }
                     },
                     onCancelSession = sendManager::cancel,
                     onDismissSession = sendManager::dismiss,
@@ -84,40 +85,39 @@ private sealed interface SharedItem {
 
     class Content(private val uri: Uri) : SharedItem {
         override fun open(contentResolver: ContentResolver): TaildropSource? {
-            val descriptor = try {
-                contentResolver.openFileDescriptor(uri, "r")
-            } catch (e: Exception) {
-                Logs.w("open shared $uri", e)
-                null
-            } ?: return null
             var name: String? = null
-            var size: Long? = null
             contentResolver.query(
                 uri,
-                arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
+                arrayOf(OpenableColumns.DISPLAY_NAME),
                 null,
                 null,
                 null,
             )?.use { cursor ->
                 if (cursor.moveToFirst()) {
                     val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                    val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
-                    if (nameIndex >= 0 && !cursor.isNull(nameIndex)) name = cursor.getString(nameIndex)
-                    if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) size = cursor.getLong(sizeIndex)
+                    if (nameIndex >= 0 && !cursor.isNull(nameIndex)) {
+                        name = cursor.getString(nameIndex)
+                    }
                 }
             }
             val fileName = name?.let(::sanitizeFileName)
                 ?: uri.lastPathSegment?.let(::sanitizeFileName)
                 ?: SHARED_TEXT_FALLBACK_NAME
-            val statSize = descriptor.statSize
-            val fileSize = size ?: if (statSize >= 0) {
-                statSize
-            } else {
-                TAILDROP_UNKNOWN_SIZE
-            }
-            return TaildropSource(fileName, fileSize) {
-                ParcelFileDescriptor.AutoCloseInputStream(descriptor).source()
-            }
+            val descriptor = try {
+                contentResolver.openAssetFileDescriptor(uri, "r")
+            } catch (e: Exception) {
+                Logs.w("open shared $uri", e)
+                null
+            } ?: return null
+            // Prefer the descriptor length (fstat on regular files) over OpenableColumns.SIZE,
+            // which providers such as DownloadProvider or MediaStore can leave stale or at 0.
+            val fileSize = descriptor.length.takeIf { it >= 0 } ?: TAILDROP_UNKNOWN_SIZE
+            return TaildropSource(
+                name = fileName,
+                size = fileSize,
+                onClose = { val _ = runCatching { descriptor.close() } },
+                openSource = { descriptor.createInputStream().source() },
+            )
         }
     }
 
@@ -130,6 +130,24 @@ private sealed interface SharedItem {
             return TaildropSource("$baseName.txt", text)
         }
     }
+}
+
+private fun openSharedItems(
+    items: List<SharedItem>,
+    contentResolver: ContentResolver,
+): List<TaildropSource> {
+    val sources = mutableListOf<TaildropSource>()
+    try {
+        for (item in items) {
+            item.open(contentResolver)?.let { sources += it }
+        }
+    } catch (e: Exception) {
+        for (source in sources) {
+            val _ = runCatching { source.close() }
+        }
+        throw e
+    }
+    return sources
 }
 
 private fun sharedItems(intent: Intent): List<SharedItem> {

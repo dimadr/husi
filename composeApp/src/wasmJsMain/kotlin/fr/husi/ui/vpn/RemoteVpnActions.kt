@@ -1,6 +1,6 @@
 package fr.husi.ui.vpn
 
-import fr.husi.proto.daemon.VPNAuthChallengeCancel
+import fr.husi.proto.daemon.VPNAuthTarget
 import fr.husi.proto.daemon.VPNStatusUpdate
 import fr.husi.remote.RemoteState
 import fr.husi.vpn.PendingVpnAuth
@@ -28,7 +28,7 @@ internal class RemoteVpnActions(private val state: RemoteState) : VpnAuthActions
     private var activeEndpointTag: String? = null
 
     fun update(value: VPNStatusUpdate): List<VpnEndpointState> {
-        val mapped = value.toEndpointStates()
+        val mapped = value.toEndpointStates(isRemote = true)
         endpoints.value = mapped
         recomputePending(mapped)
         return mapped
@@ -96,10 +96,17 @@ internal class RemoteVpnActions(private val state: RemoteState) : VpnAuthActions
         )
     }
 
+    override suspend fun requestDeviceCode(endpointTag: String, challengeId: String): String? =
+        state.perform {
+            RequestVPNDeviceCode().execute(
+                VPNAuthTarget(endpointTag = endpointTag, challengeID = challengeId),
+            )
+        }
+
     override suspend fun cancelAuthChallenge(endpointTag: String, challengeId: String): String? =
         state.perform {
             CancelVPNAuthChallenge().execute(
-                VPNAuthChallengeCancel(endpointTag = endpointTag, challengeID = challengeId),
+                VPNAuthTarget(endpointTag = endpointTag, challengeID = challengeId),
             )
         }
 }
