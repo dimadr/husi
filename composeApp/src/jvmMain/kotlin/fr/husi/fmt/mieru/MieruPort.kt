@@ -18,12 +18,9 @@ fun parseMieruPort(value: String): MieruPort {
         ?: throw IllegalArgumentException("Enter a port or port range (for example, 4012-4021)")
     val start = match.groupValues[1].toIntOrNull()
         ?: throw IllegalArgumentException("Port must be between 1 and 65535")
-    val end = match.groupValues[2].takeIf { it.isNotEmpty() }?.toIntOrNull()
-        ?: if (match.groupValues[2].isNotEmpty()) {
-            throw IllegalArgumentException("Port must be between 1 and 65535")
-        } else {
-            null
-        }
+    val end = match.groups[2]?.let { group ->
+        group.value.toIntOrNull() ?: throw IllegalArgumentException("Port must be between 1 and 65535")
+    }
     if (start !in 1..65535 || end != null && end !in 1..65535) {
         throw IllegalArgumentException("Port must be between 1 and 65535")
     }
