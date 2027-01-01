@@ -16,7 +16,7 @@ DESKTOP_TARGET_SCRIPT_ARG = $(if $(DESKTOP_TARGET),--target $(DESKTOP_TARGET),)
 DESKTOP_APP_ARGS = $(if $(strip $(ARGS)),--args="$(ARGS)",)
 DARWIN_SDK_SCRIPT_ARG = $(if $(DARWIN_SDK),--darwinsdk "$(DARWIN_SDK)",)
 WINDOWS_NO_SIGN_SCRIPT_ARG = $(if $(filter 1,$(WINDOWS_NO_SIGN)),--no-sign,)
-LAUNCHER_ZIG_TARGET = $(subst linux/amd64,x86_64-linux-musl,$(subst linux/arm64,aarch64-linux-musl,$(subst darwin/arm64,aarch64-macos,$(subst windows/amd64,x86_64-windows,$(subst windows/arm64,aarch64-windows,$(DESKTOP_TARGET))))))
+LAUNCHER_ZIG_TARGET = $(subst linux/amd64,x86_64-linux-musl,$(subst linux/arm64,aarch64-linux-musl,$(subst darwin/arm64,aarch64-macos.12.0,$(subst windows/amd64,x86_64-windows,$(subst windows/arm64,aarch64-windows,$(DESKTOP_TARGET))))))
 LAUNCHER_ZIG_TARGET_ARG = $(if $(LAUNCHER_ZIG_TARGET),-Dtarget=$(LAUNCHER_ZIG_TARGET),)
 
 # make expands DESKTOP_TARGETS into a single literal word, so the shell's IFS
@@ -242,8 +242,5 @@ web_zip:
 test_web:
 	BUILD_PLUGIN=none ./gradlew :composeApp:wasmJsBrowserTest
 
-# Clear cached root package manifests so version-only KMP/Wasm dependency bumps
-# regenerate build/wasm/package.json instead of being skipped as UP-TO-DATE.
 npm_lock:
-	rm -f build/wasm/package.json build/wasm/package-lock.json
 	BUILD_PLUGIN=none ./gradlew :kotlinWasmUpgradePackageLock

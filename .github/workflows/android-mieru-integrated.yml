@@ -41,8 +41,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      LOCAL_RELEASE_SIZE: '53357634'
-      HUSI_UPSTREAM_SHA: f9016d01353a68a77dcf80fed382fb91005e9613
+      LOCAL_RELEASE_SIZE: '50947785'
+      HUSI_UPSTREAM_SHA: e35890b9f21a67d8e637d481edb4266dc60a5dc3
     steps:
       - name: Checkout source code
         uses: actions/checkout@v7
